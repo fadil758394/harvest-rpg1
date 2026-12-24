@@ -1758,6 +1758,471 @@
     drawPlayer();
     drawFXAndLighting();
   }
+  // =========================
+  // PATCH STORY: "RUTE TIMUR" (PAK DARMA & RAKA)
+  // =========================
+  function getRT() {
+    if (!state.ruteTimur) {
+      state.ruteTimur = {
+        act: 1,
+        earnedSeason: 0,
+        honestStart: null,
+        brokerChoice: null,
+        darmaCold: false,
+        rakaDiscount: false,
+        seen: {},
+      };
+    }
+    return state.ruteTimur;
+  }
+
+  function hasDarmaStory() {
+    const st = getRT();
+    const { isFestival } = getSeasonInfo();
+    if (!st.seen.act1) return true;
+    if (st.seen.act2 && !st.seen.act3 && (st.earnedSeason >= 250 || state.gold >= 300 || state.coop.chickens >= 1)) return true;
+    if ((state.day >= 7 || isFestival) && !st.seen.act5) return true;
+    return false;
+  }
+
+  function hasRakaStory() {
+    const st = getRT();
+    const { isFestival } = getSeasonInfo();
+    if (merchant.state !== "parked") return false;
+    if (!st.seen.act2) return true;
+    if (state.day >= 5 && !st.seen.act4) return true;
+    if ((state.day >= 7 || isFestival) && !st.seen.act5) return true;
+    return false;
+  }
+
+  // --- BABAK 1: Paling Tahan Seminggu (Pak Darma) ---
+  function playAct1() {
+    const st = getRT();
+    openDialogue(
+      "👨‍🌾 Pak Darma",
+      "Oh, jadi kamu yang ambil lahan sebelah? Dulu udah dua orang dari kota nyoba di situ. Yang pertama kabur pas musim hujan, yang kedua nyerah gara-gara pegel.",
+      [
+        {
+          label: "Jujur saya juga belum tahu kuat atau nggak, Pak.",
+          cls: "green",
+          onClick: () => {
+            st.seen.act1 = true;
+            st.honestStart = "honest";
+            st.act = Math.max(st.act, 2);
+            state.npc.points = Math.min(100, state.npc.points + 5);
+            saveState();
+            openDialogue(
+              "👨‍🌾 Pak Darma",
+              "Baguslah, nggak sok pintar. Bibit ada di meja kalau butuh. Jangan lupa disiram sebelum tidur, percuma ditanam kalau dibiarin kering.",
+              [
+                { label: "🏪 Lihat Kios", onClick: () => openModal("shop", "seeds") },
+                { label: "Tutup", onClick: closeModals },
+              ]
+            );
+          },
+        },
+        {
+          label: "Tenang Pak, saya beda sama mereka.",
+          cls: "secondary",
+          onClick: () => {
+            st.seen.act1 = true;
+            st.honestStart = "bold";
+            st.act = Math.max(st.act, 2);
+            saveState();
+            openDialogue(
+              "👨‍🌾 Pak Darma",
+              "Halah, yang dulu juga ngomongnya persis gitu. Ya udah, buktiin aja pas panen pertama nanti.",
+              [
+                { label: "🏪 Lihat Kios", onClick: () => openModal("shop", "seeds") },
+                { label: "Tutup", onClick: closeModals },
+              ]
+            );
+          },
+        },
+      ]
+    );
+  }
+
+  // --- BABAK 2: Jalan yang Mau Ditutup (Raka) ---
+  function playAct2() {
+    const st = getRT();
+    openDialogue(
+      "🎒 Raka",
+      "Wih, ada orang ternyata! Kirain kebun ini masih kosong. Kenalin, aku Raka—biasa keliling bawa barang dari kota lewat jalan timur.",
+      [
+        {
+          label: "Lanjut",
+          cls: "secondary",
+          onClick: () => {
+            openDialogue(
+              "🎒 Raka",
+              "Sebenarnya aku mampir cuma ngecek sisa rute. Bos pengepul di kota mau matiin jalur timur bulan depan—nggak nutup bensin katanya, kiriman dari desa ini makin dikit.",
+              [
+                {
+                  label: "Kalau ditutup, hasil kebun di sini dijual ke mana?",
+                  cls: "green",
+                  onClick: () => {
+                    st.seen.act2 = true;
+                    st.act = Math.max(st.act, 3);
+                    saveState();
+                    openDialogue(
+                      "🎒 Raka",
+                      "Ya itu masalahnya. Selama masih ada yang rutin ngisi kotak jual, aku masih punya alasan buat nahan bosku. Nih, cek dulu barang bawaanku hari ini.",
+                      [{ label: "🎒 Lihat Dagangan", onClick: openRakaTrade }]
+                    );
+                  },
+                },
+                {
+                  label: "Lihat daganganmu dulu deh, Ka.",
+                  onClick: () => {
+                    st.seen.act2 = true;
+                    st.act = Math.max(st.act, 3);
+                    saveState();
+                    openRakaTrade();
+                  },
+                },
+              ]
+            );
+          },
+        },
+      ]
+    );
+  }
+
+  // --- BABAK 3: Kenapa Masih Buka? (Pak Darma) ---
+  function playAct3() {
+    const st = getRT();
+    openDialogue(
+      "👨‍🌾 Pak Darma",
+      "Lumayan juga kamu. Masih bangun pagi, kebun mulai kelihatan bentuknya. Kirain minggu ini koper udah nongol lagi di depan pintu.",
+      [
+        {
+          label: "Lanjut",
+          cls: "secondary",
+          onClick: () => {
+            openDialogue(
+              "👨‍🌾 Pak Darma",
+              "Istriku udah pindah ikut anak di kota dua tahun lalu. Aku masih buka kios ini bukan karena untung gede... tapi kalau toko bibit tutup, desa ini beneran selesai.",
+              [
+                {
+                  label: "Bapak nggak pernah kepikiran ikut pindah ke kota?",
+                  cls: "green",
+                  onClick: () => {
+                    st.seen.act3 = true;
+                    st.act = Math.max(st.act, 4);
+                    state.npc.points = Math.min(100, state.npc.points + 8);
+                    state.seeds.strawberry = (state.seeds.strawberry || 0) + 2;
+                    AudioFX.harvest();
+                    saveState();
+                    renderHotbar();
+                    openDialogue(
+                      "👨‍🌾 Pak Darma",
+                      "Pernah. Seminggu di sana malah susah tidur, terlalu berisik. Mungkin kita sama-sama lagi nyari tempat tenang aja. Nih, bawa 2 bibit stroberi sisa kemarin.",
+                      [{ label: "Makasih, Pak.", onClick: closeModals }]
+                    );
+                  },
+                },
+                {
+                  label: "Kalau jalur timur ditutup, kios Bapak gimana?",
+                  cls: "secondary",
+                  onClick: () => {
+                    st.seen.act3 = true;
+                    st.act = Math.max(st.act, 4);
+                    state.npc.points = Math.min(100, state.npc.points + 5);
+                    state.seeds.strawberry = (state.seeds.strawberry || 0) + 2;
+                    AudioFX.harvest();
+                    saveState();
+                    renderHotbar();
+                    openDialogue(
+                      "👨‍🌾 Pak Darma",
+                      "Ya buntu. Makanya aku cuma butuh satu musim lagi yang hasilnya kelihatan, biar pengepul nggak jadi nutup rute. Nih, tanam 2 bibit stroberi ini biar makin cepet muter.",
+                      [{ label: "Siap, Pak.", onClick: closeModals }]
+                    );
+                  },
+                },
+              ]
+            );
+          },
+        },
+      ]
+    );
+  }
+
+  // --- BABAK 4: Tawaran dari Kota (Raka) ---
+  function playAct4() {
+    const st = getRT();
+    openDialogue(
+      "🎒 Raka",
+      "Eh, bentar—sebelum lihat barang. Aku bawa titipan pesan. Ada makelar kota yang lagi nawar lahan pinggir desa buat gudang logistik, termasuk lahanmu. Harganya jauh di atas modal awalmu.",
+      [
+        {
+          label: "Lanjut",
+          cls: "secondary",
+          onClick: () => {
+            openDialogue(
+              "🎒 Raka",
+              "Aku cuma nyampein karena kenal orangnya. Kalau kamu jual sekarang, kamu bisa balik kota bawa duit bersih. Tapi ya... habis itu jalan timur beneran jadi jalan truk.",
+              [
+                {
+                  label: "Nggak deh, Ka. Saya baru aja ngerasa tidur nyenyak di sini.",
+                  cls: "green",
+                  onClick: () => {
+                    st.seen.act4 = true;
+                    st.brokerChoice = "stay";
+                    st.rakaDiscount = true;
+                    st.act = Math.max(st.act, 5);
+                    AudioFX.upgrade();
+                    saveState();
+                    openDialogue(
+                      "🎒 Raka",
+                      "Haha, kuduga sih. Ya udah, nanti aku bilang ke dia lahannya nggak dijual. Khusus buat yang keras kepala, barang bawaanku kupotong harganya hari ini.",
+                      [{ label: "🎒 Lihat Dagangan", onClick: openRakaTrade }]
+                    );
+                  },
+                },
+                {
+                  label: "Saya pikir-pikir dulu, Ka. Duit segitu nggak kecil.",
+                  cls: "secondary",
+                  onClick: () => {
+                    st.seen.act4 = true;
+                    st.brokerChoice = "hesitate";
+                    st.darmaCold = true;
+                    st.act = Math.max(st.act, 5);
+                    saveState();
+                    openDialogue(
+                      "🎒 Raka",
+                      "Wajar kok, nggak ada yang salah mikirin hidup sendiri. Kabarin aja nanti... cuma hati-hati, gosip di desa kecil cepet banget nyebarnya.",
+                      [{ label: "🎒 Lihat Dagangan", onClick: openRakaTrade }]
+                    );
+                  },
+                },
+              ]
+            );
+          },
+        },
+      ]
+    );
+  }
+
+  // --- BABAK 5: Cukup untuk Satu Musim Lagi (Hari 7 / Festival) ---
+  function playAct5() {
+    const st = getRT();
+    const enough = st.earnedSeason >= 300 || state.gold >= 400 || state.coop.chickens >= 1;
+
+    const rakaLine = enough
+      ? "Barusan aku rekap kirimanmu dari kotak jual musim ini. Angkanya cukup buat bikin bos pengepul nunda penutupan rute timur—minimal sampai musim depan."
+      : "Kiriman musim ini sebenarnya masih agak tipis, tapi untungnya bosku masih mau kasih waktu satu musim lagi sebelum beneran nutup rute timur.";
+
+    openDialogue("🎒 Raka — Akhir Musim 1", rakaLine, [
+      {
+        label: "Lanjut",
+        cls: "green",
+        onClick: () => {
+          st.seen.act5 = true;
+          st.act = 6;
+          const wasCold = st.darmaCold;
+          st.darmaCold = false;
+          state.seeds.corn = (state.seeds.corn || 0) + (enough ? 3 : 2);
+          if (enough) state.gold += 150;
+          state.npc.points = Math.min(100, state.npc.points + 15);
+          AudioFX.upgrade();
+          saveState();
+          updateHUD();
+          renderHotbar();
+
+          const darmaLine = wasCold
+            ? "Maaf soal kemarin yang agak ketus. Ternyata kamu beneran bertahan. Nih, bawa bibit jagung buat musim panas—mataharinya lebih nyengat, jangan mati duluan tanamannya."
+            : "Nih, ambil bibit jagung buat musim depan. Di musim panas nanti cuacanya lebih nyengat, jangan mati duluan tanamannya.";
+
+          openDialogue("👨‍🌾 Pak Darma", darmaLine, [
+            {
+              label: enough ? "Siap, Pak! (+3 Bibit Jagung, +150G)" : "Siap, Pak! (+2 Bibit Jagung)",
+              cls: "green",
+              onClick: closeModals,
+            },
+          ]);
+        },
+      },
+    ]);
+  }
+
+  // --- Catatan Cerita (Jurnal Rute Timur) ---
+  function openRuteTimurJournal() {
+    const st = getRT();
+    const notes = [
+      { title: "Babak 1: Paling Tahan Seminggu", body: "Baru pindah ke lahan pinggiran desa. Coba temui Pak Darma di kios untuk mulai." },
+      { title: "Babak 2: Jalan yang Mau Ditutup", body: "Pak Darma jelas masih ragu aku bakal betah. Tunggu pedagang keliling yang lewat dari jalan timur." },
+      { title: "Babak 3: Kenapa Masih Buka?", body: "Raka bilang rute timur terancam ditutup. Kumpulkan hasil jual 250G atau beli 1 ayam, lalu temui Pak Darma lagi." },
+      { title: "Babak 4: Tawaran dari Kota", body: "Pak Darma bertahan demi menjaga desa tetap hidup. Sekitar Hari ke-5, Raka biasanya membawa kabar baru dari kota." },
+      { title: "Babak 5: Cukup untuk Satu Musim Lagi", body: "Menjelang Hari ke-7 (Festival). Terus isi kotak jual dan temui Raka atau Pak Darma saat hari festival tiba." },
+      { title: "Musim 1 Selesai — Rute Timur Bertahan", body: "Pengepul menunda penutupan jalur timur. Kebun dan desa masih punya waktu untuk musim-musim berikutnya." },
+    ];
+    const current = notes[Math.min(st.act - 1, notes.length - 1)];
+    openDialogue(
+      `📖 ${current.title}`,
+      `${current.body} (Total kiriman musim ini: ${st.earnedSeason}G)`,
+      [{ label: "Tutup", onClick: closeModals }]
+    );
+  }
+
+  // --- Menu Dagang Raka ---
+  function openRakaTrade() {
+    const st = getRT();
+    const disc = st.rakaDiscount ? 0.75 : 1;
+    const deals = [
+      {
+        id: "tonic",
+        name: "🧪 Ramuan +50⚡",
+        cost: Math.round(45 * disc),
+        apply: () => {
+          state.stamina = Math.min(MAX_STAMINA, state.stamina + 50);
+          showToast("Stamina pulih +50!");
+        },
+      },
+      {
+        id: "fertilizer",
+        name: "✨ Pupuk Kilat Semua Tanaman +1 Hr",
+        cost: Math.round(90 * disc),
+        apply: () => {
+          for (const p of Object.values(state.farm)) if (p.crop) p.growth += 1;
+          showToast("Semua tanaman tumbuh 1 hari lebih cepat!");
+        },
+      },
+      {
+        id: "feedpack",
+        name: "🌾 Pakan x5 Promo",
+        cost: Math.round(30 * disc),
+        apply: () => {
+          state.coop.feed += 5;
+          showToast("Dapat 5 Pakan Ayam!");
+        },
+      },
+    ];
+
+    const choices = deals.map((d) => ({
+      label: merchant.bought[d.id] ? `✅ ${d.name} (Habis)` : `${d.name} (${d.cost}G)`,
+      cls: "green",
+      disabled: !!merchant.bought[d.id] || state.gold < d.cost,
+      onClick: () => {
+        state.gold -= d.cost;
+        merchant.bought[d.id] = true;
+        d.apply();
+        AudioFX.coin();
+        saveState();
+        updateHUD();
+        openRakaTrade();
+      },
+    }));
+    choices.push({ label: "Tutup", onClick: closeModals });
+
+    const intro = st.rakaDiscount
+      ? "Khusus buat yang milih bertahan di sini, kuberi potongan harga 25%."
+      : "Ini barang yang kubawa lewat rute timur hari ini. Aku di sini sampai jam 19:00.";
+    openDialogue("🎒 Raka", intro, choices);
+  }
+
+  // --- Hubungkan ke NPC, Pedagang, Shipping Bin & Indikator ---
+  openPakTaniDialogue = function () {
+    const st = getRT();
+    const { season, isFestival } = getSeasonInfo();
+
+    if (!st.seen.act1) return playAct1();
+    if (st.seen.act2 && !st.seen.act3 && (st.earnedSeason >= 250 || state.gold >= 300 || state.coop.chickens >= 1)) return playAct3();
+    if ((state.day >= 7 || isFestival) && !st.seen.act5) return playAct5();
+
+    let msg = `Musim ${season.name} begini tanahnya lagi bagus. Mau cari bibit apa?`;
+    if (st.darmaCold) msg = "Katanya lagi nimbang-nimbang tawaran makelar kota ya? Terserah sih, lahan punya kamu.";
+    else if (isFestival) msg = `Hari ${season.festivalName} nih. Kotak jual lagi tinggi harganya, jangan lupa setor panen.`;
+    else if (state.weather === "rain") msg = "Hujan turun. Lumayan, tenaga nggak habis buat nyiram hari ini.";
+    else if (getNpcHearts() >= 3) msg = "Makin kelihatan rapi kebun sebelah. Ada yang kurang buat hari ini?";
+
+    openDialogue("👨‍🌾 Pak Darma", msg, [
+      { label: "🏪 Buka Kios", onClick: () => openModal("shop", "seeds") },
+      {
+        label: state.npc.talkedToday ? "💬 Sudah Ngobrol" : "💬 Ngobrol (+5 ❤️)",
+        cls: "secondary",
+        disabled: state.npc.talkedToday,
+        onClick: () => {
+          state.npc.talkedToday = true;
+          state.npc.points = Math.min(100, state.npc.points + 5);
+          AudioFX.harvest();
+          saveState();
+          const reply = st.darmaCold
+            ? "Hm. Ya udah, kalau masih di sini, urus aja kebunnya baik-baik."
+            : "Ngobrol bentar lumayan bikin nggak sepi. Jangan lupa cek papan misi juga.";
+          openDialogue("👨‍🌾 Pak Darma", reply, [{ label: "Tutup", onClick: closeModals }]);
+        },
+      },
+      { label: "🎁 Beri Hadiah", cls: "green", onClick: () => openModal("shop", "npc") },
+      { label: "📖 Catatan", onClick: openRuteTimurJournal },
+      { label: "Tutup", onClick: closeModals },
+    ]);
+  };
+
+  openMerchantDialogue = function () {
+    const st = getRT();
+    const { isFestival } = getSeasonInfo();
+
+    if (!st.seen.act2) return playAct2();
+    if (state.day >= 5 && !st.seen.act4) return playAct4();
+    if ((state.day >= 7 || isFestival) && !st.seen.act5) return playAct5();
+    openRakaTrade();
+  };
+
+  // Pastikan Raka selalu datang di hari penting cerita (Hari 5+ Babak 4, Hari 7 Babak 5)
+  const _rtOrigSetupMerchant = setupMerchantForToday;
+  setupMerchantForToday = function () {
+    _rtOrigSetupMerchant();
+    const st = getRT();
+    if ((state.day >= 5 && !st.seen.act4) || (state.day >= 7 && !st.seen.act5)) {
+      merchant.visitsToday = true;
+      merchant.arrivalMin = 420; // Datang jam 07:00
+    }
+  };
+
+  // Catat total hasil jual dari Shipping Bin tanpa ubah fungsi lama
+  const _rtOrigInteract = interactTile;
+  interactTile = function (tx, ty) {
+    const prevGold = state.gold;
+    _rtOrigInteract(tx, ty);
+    if (tx === BIN.x && ty === BIN.y && state.gold > prevGold) {
+      getRT().earnedSeason += state.gold - prevGold;
+      saveState();
+    }
+  };
+
+  // Tanda "❗" saat ada babak cerita siap dipicu
+  const _rtOrigDrawPlayer = drawPlayer;
+  drawPlayer = function () {
+    _rtOrigDrawPlayer();
+    const sx = (SHOP.x1 + 1.5) * TILE;
+    const sy = (SHOP.y2 + 0.35) * TILE;
+    if (hasDarmaStory()) {
+      drawWorldLabel(sx, sy - 46, "❗ Pak Darma", "rgba(176, 86, 22, 0.95)");
+    }
+    if (hasRakaStory()) {
+      drawWorldLabel(merchant.x, merchant.y - 54, "❗ Raka", "rgba(108, 45, 165, 0.95)");
+    }
+  };
+
+  // Pasang tombol 📖 Catatan otomatis di HUD
+  let btnStory = document.getElementById("btn-story");
+  if (!btnStory) {
+    const hudRight = document.querySelector(".hud-right");
+    if (hudRight) {
+      btnStory = document.createElement("button");
+      btnStory.id = "btn-story";
+      btnStory.className = "icon-btn";
+      btnStory.title = "Catatan Rute Timur";
+      btnStory.textContent = "📖";
+      hudRight.prepend(btnStory);
+    }
+  }
+  if (btnStory) {
+    const cleanBtn = btnStory.cloneNode(true);
+    btnStory.replaceWith(cleanBtn);
+    cleanBtn.addEventListener("click", openRuteTimurJournal);
+  }
 
   // =========================
   // 13. EVENT LISTENERS & LOOP
