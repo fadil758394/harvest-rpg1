@@ -19,9 +19,11 @@
   const HOUSE = { x1: 1, x2: 4, y1: 1, y2: 3, doorX: 2, doorY: 3 };
   const BIN = { x: 5, y: 3 };
   const QUEST_BOARD = { x: 7, y: 3 };
+  const MINE_GATE = { x1: 8, x2: 9, y1: 1, y2: 2 };
   const SHOP = { x1: 10, x2: 12, y1: 1, y2: 3 };
   const COOP = { x1: 14, x2: 16, y1: 1, y2: 3 };
   const POND = { x1: 13, x2: 15, y1: 7, y2: 9 };
+  const KITCHEN_SPOT = { x: 1, y: 5 };
 
   const SEASONS = [
     {
@@ -91,6 +93,7 @@
     { id: "seed-yam", label: "Ubi", icon: "🍠", seed: "yam" },
     { id: "seed-pumpkin", label: "Labu", icon: "🎃", seed: "pumpkin" },
     { id: "rod", label: "Pancing", icon: "🎣" },
+    { id: "sword", label: "Pedang", icon: "⚔️" },
   ];
 
   const WATER_CAPS = [12, 24, 40];
@@ -104,6 +107,8 @@
     { type: "sell_gold", title: "Hasil Pasar", desc: "Dapatkan 200G dari Shipping Bin", target: 200, rewardGold: 120, rewardPts: 10 },
     { type: "collect_egg", title: "Peternak Pemula", desc: "Ambil 3 Telur dari Kandang Ayam", target: 3, rewardGold: 140, rewardPts: 10 },
     { type: "catch_fish", title: "Pemancing Andal", desc: "Tangkap 3 ikan di Kolam", target: 3, rewardGold: 150, rewardPts: 12 },
+    { type: "slay_monster", title: "Penjaga Lembah", desc: "Kalahkan 4 Monster Gua / Hama Kebun", target: 4, rewardGold: 185, rewardPts: 14 },
+    { type: "mine_ore", title: "Penambang Gua", desc: "Tambang 5 batu bijih di Gua Tambang", target: 5, rewardGold: 175, rewardPts: 12 },
     { type: "harvest_crop", crop: "turnip", title: "Panen Wortel", desc: "Panen 4 Wortel segar", target: 4, rewardGold: 110, rewardPts: 8 },
     { type: "harvest_crop", crop: "strawberry", title: "Manisnya Stroberi", desc: "Panen 3 Stroberi", target: 3, rewardGold: 160, rewardPts: 12 },
     { type: "harvest_crop", crop: "corn", title: "Ladang Jagung", desc: "Panen 4 Jagung", target: 4, rewardGold: 170, rewardPts: 12 },
@@ -169,6 +174,24 @@
       upgrade: () => {
         [440, 554, 659, 880].forEach((f, i) => setTimeout(() => tone(f, 0.1, "triangle", 0.07), i * 65));
       },
+      slash: () => {
+        tone(420, 0.06, "sawtooth", 0.05, 170);
+      },
+      hit: () => {
+        tone(260, 0.07, "square", 0.06, 120);
+        setTimeout(() => tone(520, 0.05, "triangle", 0.05), 35);
+      },
+      hurt: () => {
+        tone(145, 0.14, "sawtooth", 0.07, 78);
+      },
+      boom: () => {
+        tone(110, 0.22, "sawtooth", 0.08, 42);
+        setTimeout(() => tone(220, 0.12, "square", 0.05, 70), 60);
+      },
+      zap: () => {
+        tone(920, 0.06, "sawtooth", 0.05, 340);
+        setTimeout(() => tone(1240, 0.06, "sine", 0.05, 580), 40);
+      },
       error: () => tone(160, 0.12, "sawtooth", 0.05, 110),
       sleep: () => {
         [523, 440, 392, 330].forEach((n, i) => setTimeout(() => tone(n, 0.16, "sine", 0.06), i * 105));
@@ -204,7 +227,13 @@
       water: WATER_CAPS[0],
       seeds: { turnip: 4, strawberry: 1, corn: 0, melon: 0, yam: 0, pumpkin: 0 },
       basket: { turnip: 0, strawberry: 0, corn: 0, melon: 0, yam: 0, pumpkin: 0, egg: 0, carp: 0, catfish: 0, bass: 0, koi: 0 },
-      upgrades: { hoe: 1, water: 1, basket: 1, farm: 0 },
+      upgrades: { hoe: 1, water: 1, basket: 1, farm: 0, sword: 1 },
+      ores: { copper: 0, gold_ore: 0, crystal: 0 },
+      foods: { omelette: 1, grilled_fish: 0, veggie_soup: 0, berry_pie: 0 },
+      structures: {},
+      meteor: null,
+      deepestFloor: 1,
+      bestContestScore: 0,
       coop: { chickens: 0, feed: 2, fedCount: 0, eggs: 0 },
       npc: { points: 0, talkedToday: false, giftedToday: false },
       quests: [
@@ -226,6 +255,10 @@
       seeds: { ...base.seeds, ...(raw.seeds || {}) },
       basket: { ...base.basket, ...(raw.basket || {}) },
       upgrades: { ...base.upgrades, ...(raw.upgrades || {}) },
+      ores: { ...base.ores, ...(raw.ores || {}) },
+      foods: { ...base.foods, ...(raw.foods || {}) },
+      structures: raw.structures && typeof raw.structures === "object" ? { ...raw.structures } : {},
+      meteor: raw.meteor && typeof raw.meteor === "object" ? { ...raw.meteor } : null,
       coop: { ...base.coop, ...(raw.coop || {}) },
       npc: { ...base.npc, ...(raw.npc || {}) },
       farm: { ...base.farm, ...(raw.farm || {}) },
@@ -344,6 +377,15 @@
   let isSleeping = false;
   let activeModal = null; // "shop" | "quest" | "save" | null
   let toastTimer = 0;
+  let currentZone = "farm"; // "farm" | "mine"
+  const zoneHooks = {
+    isSolidMine: null,
+    isSolidFarmExtra: null,
+    renderMine: null,
+    renderFarmStructures: null,
+    renderFarmEntities: null,
+    onCanvasClick: null,
+  };
 
   const keys = {};
   const touchDir = { up: false, down: false, left: false, right: false };
@@ -429,12 +471,18 @@
 
   function isSolidTile(tx, ty) {
     if (tx <= 0 || tx >= COLS - 1 || ty <= 0 || ty >= ROWS - 1) return true;
+    if (currentZone === "mine") {
+      return zoneHooks.isSolidMine ? zoneHooks.isSolidMine(tx, ty) : false;
+    }
     if (inRect(tx, ty, HOUSE)) return true;
     if (tx === BIN.x && ty === BIN.y) return true;
     if (tx === QUEST_BOARD.x && ty === QUEST_BOARD.y) return true;
+    if (inRect(tx, ty, MINE_GATE)) return true;
+    if (tx === KITCHEN_SPOT.x && ty === KITCHEN_SPOT.y) return true;
     if (inRect(tx, ty, SHOP)) return true;
     if (inRect(tx, ty, COOP)) return true;
     if (inRect(tx, ty, POND)) return true;
+    if (zoneHooks.isSolidFarmExtra && zoneHooks.isSolidFarmExtra(tx, ty)) return true;
     return false;
   }
 
@@ -1180,9 +1228,12 @@
           ? `<span class="slot-lv">L${state.upgrades.hoe}</span>`
           : item.id === "water"
           ? `<span class="slot-lv">L${state.upgrades.water}</span>`
+          : item.id === "sword"
+          ? `<span class="slot-lv">L${state.upgrades.sword || 1}</span>`
           : "";
+      const keyLabel = idx === 9 ? "0" : String(idx + 1);
       btn.innerHTML = `
-        <span class="slot-key">${idx + 1}</span>
+        <span class="slot-key">${keyLabel}</span>
         ${lvHtml}
         <span class="slot-icon">${item.icon}</span>
         <span class="slot-label">${item.label}</span>
@@ -1874,11 +1925,17 @@
 
   function render(timeSec) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (currentZone === "mine" && zoneHooks.renderMine) {
+      zoneHooks.renderMine(timeSec);
+      return;
+    }
     drawTerrain(timeSec);
     drawFarmPlots(timeSec);
     drawBuildings(timeSec);
+    if (zoneHooks.renderFarmStructures) zoneHooks.renderFarmStructures(timeSec);
     drawTargetCursor();
     drawPlayer();
+    if (zoneHooks.renderFarmEntities) zoneHooks.renderFarmEntities(timeSec);
     drawFXAndLighting(timeSec);
   }
   // =========================
@@ -2318,6 +2375,7 @@
   const _rtOrigDrawPlayer = drawPlayer;
   drawPlayer = function () {
     _rtOrigDrawPlayer();
+    if (currentZone !== "farm") return;
     const sx = (SHOP.x1 + 1.5) * TILE;
     const sy = (SHOP.y2 + 0.35) * TILE;
     if (hasDarmaStory()) {
@@ -2485,7 +2543,7 @@
   }
 
   function drawMerchant() {
-    if (merchant.state === "away") return;
+    if (currentZone !== "farm" || merchant.state === "away") return;
     const mx = merchant.x;
     const my = merchant.y;
     const bob = merchant.state === "parked" ? 0 : Math.abs(Math.sin(merchant.walkTimer)) * 3;
@@ -2530,6 +2588,7 @@
   const _origInteractTile = interactTile;
   interactTile = function (tx, ty) {
     if (isSleeping || activeModal) return;
+    if (currentZone !== "farm") return _origInteractTile(tx, ty);
     const wx = (tx + 0.5) * TILE;
     const wy = (ty + 0.5) * TILE;
 
@@ -2619,8 +2678,11 @@
       interactTile(target.x, target.y);
     }
 
-    if (!activeModal && e.key >= "1" && e.key <= String(HOTBAR_ITEMS.length)) {
+    if (!activeModal && e.key >= "1" && e.key <= "9" && Number(e.key) <= HOTBAR_ITEMS.length) {
       activeToolIndex = Number(e.key) - 1;
+      renderHotbar();
+    } else if (!activeModal && e.key === "0" && HOTBAR_ITEMS.length >= 10) {
+      activeToolIndex = 9;
       renderHotbar();
     }
   });
@@ -2638,6 +2700,10 @@
     const my = (e.clientY - rect.top) * scaleY;
     const tx = Math.floor(mx / TILE);
     const ty = Math.floor(my / TILE);
+
+    if (zoneHooks.onCanvasClick && zoneHooks.onCanvasClick(tx, ty, mx, my)) {
+      return;
+    }
 
     const dist = Math.hypot(tx + 0.5 - player.x / TILE, ty + 0.5 - player.y / TILE);
     if (dist <= 2.4) {
@@ -3198,8 +3264,11 @@
       dot.style.background = data.color || "#2a9d8f";
 
       const label = document.createElement("span");
-      const nameStr = id === mp.myId ? `${data.name || mp.myName} (Kamu)` : (data.name || "Teman");
-      label.textContent = data.sleepVote ? `${nameStr} 💤` : nameStr;
+      const crown = mp.championId && mp.championId === id ? "👑 " : "";
+      const baseName = id === mp.myId ? `${data.name || mp.myName} (Kamu)` : (data.name || "Teman");
+      const zoneTag = data.zone === "mine" ? ` [⛏️Lt.${data.mineFloor || 1}]` : "";
+      const sleepTag = data.sleepVote ? " 💤" : "";
+      label.textContent = `${crown}${baseName}${zoneTag}${sleepTag}`;
 
       chip.append(dot, label);
       coopPlayersEl.appendChild(chip);
@@ -3508,6 +3577,8 @@
             facing: data.facing || "down",
             moving: !!data.moving,
             sleepVote: !!data.sleepVote,
+            zone: data.zone || "farm",
+            mineFloor: Number(data.mineFloor) || 1,
             walkTimer: prev ? prev.walkTimer : 0,
           };
 
@@ -3695,8 +3766,10 @@
         y: Math.round(player.y),
         facing: player.facing,
         moving: player.moving,
+        zone: currentZone,
+        mineFloor: mp.myMineFloor || 1,
       };
-      const sig = `${payload.x},${payload.y},${payload.facing},${payload.moving}`;
+      const sig = `${payload.x},${payload.y},${payload.facing},${payload.moving},${payload.zone},${payload.mineFloor}`;
       if (sig !== mp.lastSent) {
         mp.lastSent = sig;
         mp.myRef.update(payload);
@@ -3765,11 +3838,16 @@
     ctx.restore();
   }
 
-  // Gambar karakter teman, balon chat, & emote di Canvas
+  // Gambar karakter teman, balon chat, & emote di Canvas (sesuai zona & lantai)
   const _fbOrigDrawPlayer = drawPlayer;
   drawPlayer = function () {
     const now = performance.now();
+    const myFloor = mp.myMineFloor || 1;
     for (const [id, r] of Object.entries(mp.remotes)) {
+      const rZone = r.zone || "farm";
+      if (rZone !== currentZone) continue;
+      if (currentZone === "mine" && (r.mineFloor || 1) !== myFloor) continue;
+
       const bob = r.moving ? Math.abs(Math.sin(r.walkTimer)) * 4 : 0;
       ctx.fillStyle = "rgba(0,0,0,0.28)";
       ctx.beginPath();
@@ -3790,7 +3868,8 @@
       ctx.fillRect(r.x - 13, r.y - 29 - bob, 26, 4);
       ctx.fillRect(r.x - 8, r.y - 35 - bob, 16, 7);
 
-      const nameText = r.sleepVote ? `${r.name} 💤` : r.name;
+      const crown = mp.championId && mp.championId === id ? "👑 " : "";
+      const nameText = `${crown}${r.sleepVote ? `${r.name} 💤` : r.name}`;
       drawWorldLabel(r.x, r.y - 40 - bob, nameText, "rgba(26, 74, 62, 0.9)");
 
       let hasBubble = false;
@@ -3817,11 +3896,17 @@
     _fbOrigDrawPlayer();
 
     const myBob = player.moving ? Math.abs(Math.sin(player.walkTimer)) * 4 : 0;
+    if (mp.championId && mp.championId === mp.myId) {
+      ctx.font = "16px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("👑", player.x, player.y - 40 - myBob);
+    }
+
     let myHasBubble = false;
     const myBubble = mp.chatBubbles[mp.myId];
     if (myBubble) {
       if (now < myBubble.expiresAt) {
-        drawSpeechBubble(player.x, player.y - 46 - myBob, myBubble.text);
+        drawSpeechBubble(player.x, player.y - 48 - myBob, myBubble.text);
         myHasBubble = true;
       } else {
         delete mp.chatBubbles[mp.myId];
@@ -3831,17 +3916,2422 @@
     const myEmote = mp.emotes[mp.myId];
     if (myEmote) {
       if (now < myEmote.expiresAt) {
-        drawEmoteBadge(player.x, player.y - (myHasBubble ? 82 : 56) - myBob, myEmote.icon, myEmote.expiresAt - now);
+        drawEmoteBadge(player.x, player.y - (myHasBubble ? 84 : 58) - myBob, myEmote.icon, myEmote.expiresAt - now);
       } else {
         delete mp.emotes[mp.myId];
       }
     }
   };
 
+  // =========================================================
+  // PATCH V4: GUA TAMBANG, PERTAHANAN HAMA & METEOR,
+  //           BANGUN DESA, DAPUR MASAK, RUSH ORDER & LOMBA
+  // =========================================================
+  const ORE_INFO = {
+    copper: { id: "copper", name: "Tembaga", icon: "🪨", color: "#d97706" },
+    gold_ore: { id: "gold_ore", name: "Bijih Emas", icon: "✨", color: "#facc15" },
+    crystal: { id: "crystal", name: "Kristal Bintang", icon: "💎", color: "#38bdf8" },
+  };
+
+  const FOOD_DEFS = {
+    omelette: {
+      id: "omelette",
+      name: "Telur Dadar Hangat",
+      icon: "🍳",
+      stamina: 45,
+      buffSpeed: 0,
+      buffPower: 0,
+      desc: "Pulihkan +45⚡ Stamina",
+      reqText: "1× 🥚 Telur Segar",
+      canCook: () => (state.basket.egg || 0) >= 1,
+      consume: () => { state.basket.egg -= 1; },
+    },
+    veggie_soup: {
+      id: "veggie_soup",
+      name: "Sup Sayur Kebun",
+      icon: "🥣",
+      stamina: 55,
+      buffSpeed: 0,
+      buffPower: 0,
+      desc: "Pulihkan +55⚡ Stamina",
+      reqText: "2× Tanaman Panen apa saja",
+      canCook: () => Object.keys(CROPS).reduce((s, k) => s + (state.basket[k] || 0), 0) >= 2,
+      consume: () => {
+        let need = 2;
+        for (const k of Object.keys(CROPS)) {
+          while (need > 0 && (state.basket[k] || 0) > 0) {
+            state.basket[k] -= 1;
+            need -= 1;
+          }
+        }
+      },
+    },
+    grilled_fish: {
+      id: "grilled_fish",
+      name: "Ikan Bakar Bumbu",
+      icon: "🐟",
+      stamina: 65,
+      buffSpeed: 45,
+      buffPower: 0,
+      desc: "+65⚡ Stamina & 🏃 Lari Cepat +35% (45 dtk)",
+      reqText: "1× Ikan apa saja",
+      canCook: () => Object.keys(FISH_POOL).reduce((s, k) => s + (state.basket[k] || 0), 0) >= 1,
+      consume: () => {
+        for (const k of Object.keys(FISH_POOL)) {
+          if ((state.basket[k] || 0) > 0) {
+            state.basket[k] -= 1;
+            break;
+          }
+        }
+      },
+    },
+    berry_pie: {
+      id: "berry_pie",
+      name: "Pai Spesial Lembah",
+      icon: "🍰",
+      stamina: 100,
+      buffSpeed: 60,
+      buffPower: 60,
+      desc: "+100⚡ Penuh + ⚡ Lari Cepat & Tebasan Kuat (60 dtk)",
+      reqText: "1× 🍓/🍈/🎃 + 1× 🥚 Telur",
+      canCook: () =>
+        (state.basket.egg || 0) >= 1 &&
+        ((state.basket.strawberry || 0) + (state.basket.melon || 0) + (state.basket.pumpkin || 0) >= 1),
+      consume: () => {
+        state.basket.egg -= 1;
+        for (const k of ["strawberry", "melon", "pumpkin"]) {
+          if ((state.basket[k] || 0) > 0) {
+            state.basket[k] -= 1;
+            break;
+          }
+        }
+      },
+    },
+  };
+
+  const STRUCTURE_DEFS = {
+    sprinkler: {
+      id: "sprinkler",
+      name: "Sprinkler Otomatis 3×3",
+      icon: "💦",
+      gold: 110,
+      ores: { copper: 2 },
+      onFarmPlotOnly: true,
+      solid: false,
+      desc: "Pasang di petak kebun: otomatis menyiram 3×3 petak tiap pagi!",
+    },
+    scarecrow: {
+      id: "scarecrow",
+      name: "Orang-orangan Sawah",
+      icon: "🎃",
+      gold: 80,
+      ores: { copper: 1 },
+      onFarmPlotOnly: false,
+      solid: false,
+      desc: "Otomatis mengusir Gagak Pencuri dalam radius 4.5 petak (+12G).",
+    },
+    turret: {
+      id: "turret",
+      name: "Menara Kristal Penjaga",
+      icon: "⚡",
+      gold: 210,
+      ores: { gold_ore: 2, crystal: 1 },
+      onFarmPlotOnly: false,
+      solid: true,
+      desc: "Menembak petir otomatis ke semua Hama (Gagak, Babi Hutan, Slime)!",
+    },
+    windmill: {
+      id: "windmill",
+      name: "Kincir Angin Desa",
+      icon: "🌬️",
+      gold: 300,
+      ores: { copper: 3, gold_ore: 2 },
+      onFarmPlotOnly: false,
+      solid: true,
+      desc: "Menghasilkan +85G tiap pagi & mempercepat tumbuh 2 tanaman!",
+    },
+  };
+
+  const SWORD_TIERS = [
+    null,
+    { lv: 1, name: "Pedang & Beliung Besi", dmg: 18, range: 1.45 },
+    { lv: 2, name: "Pedang Tembaga Tempa", dmg: 32, range: 1.6, gold: 160, ores: { copper: 3 } },
+    { lv: 3, name: "Pedang Kristal Bintang", dmg: 54, range: 1.85, gold: 360, ores: { gold_ore: 3, crystal: 2 } },
+  ];
+
+  const adv = {
+    slashCooldown: 0,
+    invulnTimer: 0,
+    slashArcs: [],
+    turretBeams: [],
+    turretTimer: 0,
+    speedBuffTimer: 0,
+    powerBuffTimer: 0,
+    goldenFeverTimer: 0,
+    nextEventTimer: 32,
+    firstMeteorSpawned: !!state.meteor,
+    pestTimer: 26,
+    pests: [],
+    buildMode: null, // null | "dismantle" | structureId
+    rushCollapsed: false,
+    rushCombo: 0,
+    rushOrder: null,
+    rushNextDelay: 2,
+    prevFishTotal: Object.keys(FISH_POOL).reduce((s, k) => s + (state.basket[k] || 0), 0),
+    contest: {
+      active: false,
+      id: "",
+      endsAt: 0,
+      myScore: 0,
+      scores: {},
+      resolvedId: "",
+      attachedRoomRef: null,
+    },
+  };
+
+  const mine = {
+    floor: 1,
+    exitTile: { x: 2, y: 2 },
+    stairsTile: { x: 15, y: 10 },
+    stairsOpen: false,
+    clearedCount: 0,
+    rocks: {},
+    monsters: [],
+  };
+  mp.myMineFloor = 1;
+
+  // --- Tambah Tombol HUD: 🏗️ Bangun, 🍳 Dapur, 🏆 Lomba ---
+  const btnBuild = document.createElement("button");
+  btnBuild.id = "btn-build";
+  btnBuild.className = "icon-btn";
+  btnBuild.title = "Bangun Desa & Tempa Senjata (B)";
+  btnBuild.textContent = "🏗️";
+
+  const btnCook = document.createElement("button");
+  btnCook.id = "btn-cook";
+  btnCook.className = "icon-btn";
+  btnCook.title = "Dapur Masak & Makanan (C / Q makan cepat)";
+  btnCook.textContent = "🍳";
+
+  const btnContest = document.createElement("button");
+  btnContest.id = "btn-contest";
+  btnContest.className = "icon-btn";
+  btnContest.title = "Mulai Lomba Lembah 90 Detik!";
+  btnContest.textContent = "🏆";
+
+  if (hudRightEl) {
+    hudRightEl.prepend(btnContest);
+    hudRightEl.prepend(btnCook);
+    hudRightEl.prepend(btnBuild);
+  }
+
+  // --- Overlay HUD Kiri-Atas: Info Gua Tambang / Bijih / Buff / Boss Bar ---
+  const zoneHudEl = document.createElement("div");
+  zoneHudEl.className = "zone-hud";
+  zoneHudEl.innerHTML = `
+    <div id="mine-pill" class="zone-pill hidden">
+      <span id="mine-pill-text">⛏️ Gua Tambang — Lt. 1</span>
+      <button id="btn-mine-exit" type="button" class="action-btn" style="padding:2px 7px;font-size:11px;">🪜 Keluar</button>
+    </div>
+    <div id="ore-strip" class="ore-strip">
+      <span title="Bijih Tembaga">🪨 <strong id="ui-ore-copper">0</strong></span>
+      <span title="Bijih Emas">✨ <strong id="ui-ore-gold">0</strong></span>
+      <span title="Kristal Bintang">💎 <strong id="ui-ore-crystal">0</strong></span>
+    </div>
+    <div id="buff-pill" class="buff-pill hidden"></div>
+    <div id="boss-bar-wrap" class="boss-bar-wrap hidden">
+      <div class="boss-bar-title">
+        <span id="boss-bar-name">👑 Raja Slime</span>
+        <span id="boss-bar-hp">200/200</span>
+      </div>
+      <div class="boss-bar-track"><div id="boss-bar-fill" class="boss-bar-fill" style="width:100%"></div></div>
+    </div>
+  `;
+  stageWrapEl.appendChild(zoneHudEl);
+
+  const minePillEl = zoneHudEl.querySelector("#mine-pill");
+  const minePillTextEl = zoneHudEl.querySelector("#mine-pill-text");
+  const uiOreCopper = zoneHudEl.querySelector("#ui-ore-copper");
+  const uiOreGold = zoneHudEl.querySelector("#ui-ore-gold");
+  const uiOreCrystal = zoneHudEl.querySelector("#ui-ore-crystal");
+  const buffPillEl = zoneHudEl.querySelector("#buff-pill");
+  const bossBarWrapEl = zoneHudEl.querySelector("#boss-bar-wrap");
+  const bossBarNameEl = zoneHudEl.querySelector("#boss-bar-name");
+  const bossBarHpEl = zoneHudEl.querySelector("#boss-bar-hp");
+  const bossBarFillEl = zoneHudEl.querySelector("#boss-bar-fill");
+
+  // --- Banner Mode Pasang Bangunan ---
+  const buildBannerEl = document.createElement("div");
+  buildBannerEl.className = "build-banner hidden";
+  buildBannerEl.innerHTML = `
+    <span id="build-banner-text">🏗️ Klik petak peta untuk memasang</span>
+    <button id="btn-build-cancel" type="button" class="action-btn danger" style="padding:3px 9px;font-size:11.5px;">Selesai (Esc)</button>
+  `;
+  stageWrapEl.appendChild(buildBannerEl);
+  const buildBannerTextEl = buildBannerEl.querySelector("#build-banner-text");
+
+  // --- Kartu Pesanan Kilat (Rush Order + Combo) di Kanan-Bawah ---
+  const rushCardEl = document.createElement("div");
+  rushCardEl.className = "rush-card";
+  rushCardEl.innerHTML = `
+    <div id="rush-head" class="rush-head" title="Klik untuk lipat/buka">
+      <span>⚡ Pesanan Kilat</span>
+      <span id="rush-combo" class="rush-combo">🔥 x1</span>
+    </div>
+    <div id="rush-body" class="rush-body">
+      <div id="rush-desc" class="rush-desc">Menunggu pelanggan desa...</div>
+      <div class="rush-timer-track"><div id="rush-timer-fill" class="rush-timer-fill" style="width:100%"></div></div>
+      <div class="rush-foot">
+        <span id="rush-reward" class="rush-reward">+120G</span>
+        <button id="btn-rush-deliver" type="button" class="action-btn green" style="padding:4px 9px;font-size:11.5px;">🚀 Kirim!</button>
+      </div>
+    </div>
+  `;
+  stageWrapEl.appendChild(rushCardEl);
+  const rushComboEl = rushCardEl.querySelector("#rush-combo");
+  const rushBodyEl = rushCardEl.querySelector("#rush-body");
+  const rushDescEl = rushCardEl.querySelector("#rush-desc");
+  const rushTimerFillEl = rushCardEl.querySelector("#rush-timer-fill");
+  const rushRewardEl = rushCardEl.querySelector("#rush-reward");
+  const btnRushDeliver = rushCardEl.querySelector("#btn-rush-deliver");
+
+  rushCardEl.querySelector("#rush-head").addEventListener("click", () => {
+    adv.rushCollapsed = !adv.rushCollapsed;
+    rushBodyEl.classList.toggle("hidden", adv.rushCollapsed);
+  });
+
+  // --- Banner Live Scoreboard Lomba 90 Detik ---
+  const contestBannerEl = document.createElement("div");
+  contestBannerEl.className = "contest-banner hidden";
+  contestBannerEl.innerHTML = `
+    <div class="contest-top">
+      <span id="contest-title">🏆 LOMBA LEMBAH — 90s</span>
+    </div>
+    <div id="contest-scores" class="contest-scores"></div>
+  `;
+  stageWrapEl.appendChild(contestBannerEl);
+  const contestTitleEl = contestBannerEl.querySelector("#contest-title");
+  const contestScoresEl = contestBannerEl.querySelector("#contest-scores");
+
+  // --- Modal Bangun Desa & Tempa Senjata ---
+  const buildModal = document.createElement("div");
+  buildModal.className = "modal hidden";
+  buildModal.innerHTML = `
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h3>🏗️ Bangun Desa &amp; Tempa Senjata</h3>
+        <button id="btn-close-build" class="icon-btn">✕</button>
+      </div>
+      <div id="build-res-bar" class="resource-bar-modal"></div>
+      <div id="build-body" class="modal-body item-list"></div>
+    </div>
+  `;
+  stageWrapEl.appendChild(buildModal);
+  const buildResBarEl = buildModal.querySelector("#build-res-bar");
+  const buildBodyEl = buildModal.querySelector("#build-body");
+
+  // --- Modal Dapur Masak & Ransel Makanan ---
+  const cookModal = document.createElement("div");
+  cookModal.className = "modal hidden";
+  cookModal.innerHTML = `
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h3>🍳 Dapur Desa &amp; Ransel Makanan</h3>
+        <button id="btn-close-cook" class="icon-btn">✕</button>
+      </div>
+      <p class="modal-sub">Masak hasil panen, telur &amp; ikan untuk pulihkan Stamina kapan saja (Tombol cepat: <kbd>Q</kbd>).</p>
+      <div id="cook-body" class="modal-body item-list"></div>
+    </div>
+  `;
+  stageWrapEl.appendChild(cookModal);
+  const cookBodyEl = cookModal.querySelector("#cook-body");
+
+  function updateOreHUD() {
+    uiOreCopper.textContent = state.ores.copper || 0;
+    uiOreGold.textContent = state.ores.gold_ore || 0;
+    uiOreCrystal.textContent = state.ores.crystal || 0;
+  }
+
+  function hasOres(req = {}) {
+    return Object.entries(req).every(([k, qty]) => (state.ores[k] || 0) >= qty);
+  }
+
+  function spendOres(req = {}) {
+    for (const [k, qty] of Object.entries(req)) {
+      state.ores[k] = Math.max(0, (state.ores[k] || 0) - qty);
+    }
+    updateOreHUD();
+  }
+
+  function refundOres(req = {}) {
+    for (const [k, qty] of Object.entries(req)) {
+      state.ores[k] = (state.ores[k] || 0) + qty;
+    }
+    updateOreHUD();
+  }
+
+  function formatOreCost(gold, ores = {}) {
+    const parts = [`${gold}G`];
+    for (const [k, qty] of Object.entries(ores)) {
+      if (qty > 0 && ORE_INFO[k]) parts.push(`${qty} ${ORE_INFO[k].icon}`);
+    }
+    return parts.join(" + ");
+  }
+
+  function getGoldMultiplier() {
+    return adv.goldenFeverTimer > 0 ? 2 : 1;
+  }
+
+  // =========================================================
+  // 1. SISTEM LOMBA 90 DETIK (CO-OP FIREBASE & SOLO)
+  // =========================================================
+  function addContestScore(pts, reasonLabel = "") {
+    if (!adv.contest.active || pts <= 0) return;
+    adv.contest.myScore += pts;
+    spawnText(player.x, player.y - 34, `🏆 +${pts}`, "#ffd866");
+    if (mp.connected && mp.roomRef) {
+      mp.roomRef.child(`contest/scores/${mp.myId}`).set({
+        name: mp.myName,
+        color: mp.myColor,
+        score: adv.contest.myScore,
+      });
+    } else {
+      adv.contest.scores[mp.myId] = {
+        name: mp.myName || "Kamu",
+        color: mp.myColor,
+        score: adv.contest.myScore,
+      };
+      renderContestBanner();
+    }
+    if (reasonLabel) {
+      // ringan tanpa spam toast
+    }
+  }
+
+  function startContest() {
+    if (adv.contest.active) {
+      showToast("Lomba sedang berlangsung! Kumpulkan poin sebanyak-banyaknya!");
+      return;
+    }
+    const id = "c_" + Date.now();
+    const endsAt = Date.now() + 90000;
+    adv.contest.active = true;
+    adv.contest.id = id;
+    adv.contest.endsAt = endsAt;
+    adv.contest.myScore = 0;
+    adv.contest.scores = {
+      [mp.myId]: { name: mp.myName || "Kamu", color: mp.myColor, score: 0 },
+    };
+
+    if (mp.connected && mp.roomRef) {
+      mp.roomRef.child("contest").set({
+        active: true,
+        id,
+        endsAt,
+        startedBy: mp.myName,
+        scores: adv.contest.scores,
+      });
+      mp.roomRef.child("chat").push({
+        type: "system",
+        text: `🏆 ${mp.myName} memulai Lomba Lembah 90 Detik! Panen, mancing, tambang & basmi monster!`,
+        ts: firebase.database.ServerValue.TIMESTAMP,
+      });
+    }
+
+    contestBannerEl.classList.remove("hidden");
+    renderContestBanner();
+    AudioFX.upgrade();
+    showToast("🏆 LOMBA 90 DETIK DIMULAI! Panen (+15), Mancing (+25), Tambang (+12), Monster (+20), Order (+40)!");
+  }
+
+  function renderContestBanner() {
+    if (!adv.contest.active) {
+      contestBannerEl.classList.add("hidden");
+      return;
+    }
+    const rem = Math.max(0, Math.ceil((adv.contest.endsAt - Date.now()) / 1000));
+    contestTitleEl.textContent = `🏆 LOMBA LEMBAH — ⏱️ ${rem}s`;
+
+    const entries = Object.entries(adv.contest.scores || {})
+      .filter(([, v]) => v && typeof v.score === "number")
+      .sort((a, b) => b[1].score - a[1].score)
+      .slice(0, 4);
+
+    contestScoresEl.innerHTML = "";
+    entries.forEach(([id, data], idx) => {
+      const chip = document.createElement("span");
+      chip.className = "contest-chip";
+      const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : "•";
+      const nm = id === mp.myId ? `${data.name} (Kamu)` : data.name;
+      chip.textContent = `${medal} ${nm}: ${data.score}`;
+      contestScoresEl.appendChild(chip);
+    });
+  }
+
+  function finishContest() {
+    if (!adv.contest.active) return;
+    const finishedId = adv.contest.id;
+    adv.contest.active = false;
+    adv.contest.resolvedId = finishedId;
+    contestBannerEl.classList.add("hidden");
+
+    const entries = Object.entries(adv.contest.scores || {})
+      .filter(([, v]) => v && typeof v.score === "number")
+      .sort((a, b) => b[1].score - a[1].score);
+
+    const top = entries[0];
+    const winnerId = top ? top[0] : mp.myId;
+    const winnerName = top ? top[1].name : mp.myName;
+    const winnerScore = top ? top[1].score : adv.contest.myScore;
+
+    mp.championId = winnerId;
+    if (adv.contest.myScore > (state.bestContestScore || 0)) {
+      state.bestContestScore = adv.contest.myScore;
+    }
+
+    const isWinner = winnerId === mp.myId;
+    const prize = isWinner ? 200 : 100;
+    state.gold += prize;
+    AudioFX.upgrade();
+    spawnParticles(player.x, player.y - 16, "#ffd866", 24);
+    spawnText(player.x, player.y - 24, `🏆 +${prize}G!`, "#ffd866");
+    saveState();
+    updateHUD();
+
+    if (mp.connected && mp.roomRef && isWinner) {
+      mp.roomRef.child("contest/active").set(false);
+    }
+
+    showToast(
+      isWinner
+        ? `👑 JUARA LOMBA! Skor ${adv.contest.myScore} (Rekor: ${state.bestContestScore}) — Hadiah +${prize}G & Mahkota Juara!`
+        : `🏆 Lomba selesai! Juara: ${winnerName} (${winnerScore} poin). Hadiah partisipasi +${prize}G!`
+    );
+  }
+
+  btnContest.addEventListener("click", startContest);
+
+  // =========================================================
+  // 2. PESANAN KILAT (RUSH ORDER + COMBO STREAK)
+  // =========================================================
+  function generateRushOrder() {
+    const templates = [
+      {
+        customer: "👩‍🍳 Bu Sari",
+        kind: "crop_turnip",
+        label: "2× 🥕 Wortel",
+        baseGold: 135,
+        duration: 95,
+        check: () => (state.basket.turnip || 0) >= 2,
+        take: () => { state.basket.turnip -= 2; },
+      },
+      {
+        customer: "🧺 Pasar Desa",
+        kind: "any_crop",
+        label: "2× Hasil Kebun apa saja",
+        baseGold: 145,
+        duration: 90,
+        check: () => Object.keys(CROPS).reduce((s, k) => s + (state.basket[k] || 0), 0) >= 2,
+        take: () => {
+          let n = 2;
+          for (const k of Object.keys(CROPS)) {
+            while (n > 0 && (state.basket[k] || 0) > 0) {
+              state.basket[k] -= 1;
+              n -= 1;
+            }
+          }
+        },
+      },
+      {
+        customer: "🎣 Pak Nelayan",
+        kind: "any_fish",
+        label: "1× 🐟 Ikan apa saja",
+        baseGold: 155,
+        duration: 95,
+        check: () => Object.keys(FISH_POOL).reduce((s, k) => s + (state.basket[k] || 0), 0) >= 1,
+        take: () => {
+          for (const k of Object.keys(FISH_POOL)) {
+            if ((state.basket[k] || 0) > 0) {
+              state.basket[k] -= 1;
+              break;
+            }
+          }
+        },
+      },
+      {
+        customer: "⚒️ Pandai Besi",
+        kind: "copper_ore",
+        label: "2× 🪨 Bijih Tembaga (Gua)",
+        baseGold: 175,
+        duration: 105,
+        check: () => (state.ores.copper || 0) >= 2,
+        take: () => {
+          state.ores.copper -= 2;
+          updateOreHUD();
+        },
+      },
+    ];
+    if (state.coop.chickens > 0 || (state.basket.egg || 0) > 0) {
+      templates.push({
+        customer: "🍰 Kafe Lembah",
+        kind: "egg_order",
+        label: "1× 🥚 Telur Segar",
+        baseGold: 140,
+        duration: 85,
+        check: () => (state.basket.egg || 0) >= 1,
+        take: () => { state.basket.egg -= 1; },
+      });
+    }
+    const pick = templates[Math.floor(Math.random() * templates.length)];
+    adv.rushOrder = {
+      ...pick,
+      timeLeft: pick.duration,
+    };
+    updateRushUI();
+  }
+
+  function getRushComboMult() {
+    return Math.min(2.5, 1 + adv.rushCombo * 0.25);
+  }
+
+  function updateRushUI() {
+    const mult = getRushComboMult();
+    rushComboEl.textContent = `🔥 x${mult.toFixed(mult % 1 === 0 ? 0 : 2)}`;
+    if (!adv.rushOrder) {
+      rushDescEl.textContent = "Pelanggan berikutnya sedang menuju kemari...";
+      rushTimerFillEl.style.width = "0%";
+      rushRewardEl.textContent = "-";
+      btnRushDeliver.disabled = true;
+      return;
+    }
+    const ord = adv.rushOrder;
+    const reward = Math.round(ord.baseGold * mult * getGoldMultiplier());
+    rushDescEl.textContent = `${ord.customer}: Butuh ${ord.label} (${Math.ceil(ord.timeLeft)}s)`;
+    const pct = Math.max(0, Math.min(100, (ord.timeLeft / ord.duration) * 100));
+    rushTimerFillEl.style.width = `${pct}%`;
+    rushRewardEl.textContent = `+${reward}G`;
+    btnRushDeliver.disabled = !ord.check();
+  }
+
+  btnRushDeliver.addEventListener("click", () => {
+    const ord = adv.rushOrder;
+    if (!ord || !ord.check()) {
+      AudioFX.error();
+      showToast("Barang pesanan belum cukup di keranjang/tas bijih!");
+      return;
+    }
+    ord.take();
+    const mult = getRushComboMult();
+    const reward = Math.round(ord.baseGold * mult * getGoldMultiplier());
+    state.gold += reward;
+    adv.rushCombo += 1;
+    updateQuests("sell_gold", reward);
+    addContestScore(40, "Rush Order");
+
+    AudioFX.upgrade();
+    spawnParticles(player.x, player.y - 12, "#ffd866", 18);
+    spawnText(player.x, player.y - 20, `⚡ +${reward}G (Combo!)`, "#ffd866");
+    showToast(`⚡ Pesanan ${ord.customer} terkirim! +${reward}G (Combo 🔥 x${getRushComboMult()})!`);
+
+    adv.rushOrder = null;
+    adv.rushNextDelay = 4;
+    saveState();
+    updateHUD();
+    updateRushUI();
+  });
+
+  // =========================================================
+  // 3. DAPUR MASAK & MAKANAN BERENERGI
+  // =========================================================
+  function eatFood(foodId) {
+    const def = FOOD_DEFS[foodId];
+    if (!def || (state.foods[foodId] || 0) <= 0) return false;
+    if (state.stamina >= MAX_STAMINA && !def.buffSpeed && !def.buffPower) {
+      showToast("Stamina masih penuh!");
+      return false;
+    }
+    state.foods[foodId] -= 1;
+    state.stamina = Math.min(MAX_STAMINA, state.stamina + def.stamina);
+    if (def.buffSpeed > 0) adv.speedBuffTimer = Math.max(adv.speedBuffTimer, def.buffSpeed);
+    if (def.buffPower > 0) adv.powerBuffTimer = Math.max(adv.powerBuffTimer, def.buffPower);
+
+    AudioFX.harvest();
+    spawnParticles(player.x, player.y - 14, "#86efac", 14);
+    spawnText(player.x, player.y - 20, `${def.icon} +${def.stamina}⚡`, "#86efac");
+    showToast(`Makan ${def.icon} ${def.name}! Stamina pulih${def.buffSpeed ? " + Buff Aktif!" : "!"}`);
+    saveState();
+    updateHUD();
+    return true;
+  }
+
+  function quickEatFirstFood() {
+    for (const id of ["berry_pie", "grilled_fish", "veggie_soup", "omelette"]) {
+      if ((state.foods[id] || 0) > 0) {
+        if (eatFood(id)) return;
+      }
+    }
+    AudioFX.error();
+    showToast("Ransel makanan kosong! Masak dulu di 🍳 Dapur Desa.");
+  }
+
+  function openCookModal() {
+    closeModals();
+    activeModal = "cook";
+    renderCookModal();
+    cookModal.classList.remove("hidden");
+  }
+
+  function renderCookModal() {
+    cookBodyEl.innerHTML = "";
+
+    // Bagian 1: Ransel Makanan Siap Santap
+    const bagHeader = document.createElement("div");
+    bagHeader.className = "resource-bar-modal";
+    bagHeader.innerHTML = `<span>⚡ Stamina: <strong>${state.stamina}/${MAX_STAMINA}</strong></span>
+      <span>🎒 Klik <strong>Makan</strong> atau tekan <kbd>Q</kbd> saat bertualang</span>`;
+    cookBodyEl.appendChild(bagHeader);
+
+    Object.values(FOOD_DEFS).forEach((f) => {
+      const owned = state.foods[f.id] || 0;
+      const canCook = f.canCook();
+      const row = document.createElement("div");
+      row.className = "list-row";
+      row.innerHTML = `
+        <div class="list-info">
+          <strong>${f.icon} ${f.name} <span class="tag bonus">Tas: ${owned}</span></strong>
+          <small>${f.desc}</small>
+          <small style="color:#ffd866;">Resep: ${f.reqText}</small>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          <button class="action-btn secondary btn-eat" ${owned <= 0 ? "disabled" : ""}>🍽️ Makan</button>
+          <button class="action-btn green btn-cook-item" ${!canCook ? "disabled" : ""}>🔥 Masak</button>
+        </div>
+      `;
+      row.querySelector(".btn-eat").addEventListener("click", () => {
+        if (eatFood(f.id)) renderCookModal();
+      });
+      row.querySelector(".btn-cook-item").addEventListener("click", () => {
+        if (!f.canCook()) return;
+        f.consume();
+        state.foods[f.id] = (state.foods[f.id] || 0) + 1;
+        AudioFX.upgrade();
+        saveState();
+        updateHUD();
+        renderCookModal();
+        showToast(`Berhasil memasak ${f.icon} ${f.name}!`);
+      });
+      cookBodyEl.appendChild(row);
+    });
+  }
+
+  btnCook.addEventListener("click", openCookModal);
+  cookModal.querySelector("#btn-close-cook").addEventListener("click", () => closeModals());
+  cookModal.addEventListener("click", (e) => {
+    if (e.target === cookModal) closeModals();
+  });
+
+  // =========================================================
+  // 4. BANGUN DESA, OTOMATISASI & TEMPA SENJATA
+  // =========================================================
+  function setBuildMode(mode) {
+    adv.buildMode = mode;
+    if (!mode) {
+      buildBannerEl.classList.add("hidden");
+      return;
+    }
+    if (currentZone !== "farm") {
+      leaveMine();
+    }
+    if (mode === "dismantle") {
+      buildBannerTextEl.textContent = "🧹 Mode Bongkar: Klik bangunan di kebun untuk bongkar (100% bahan kembali)";
+    } else {
+      const def = STRUCTURE_DEFS[mode];
+      buildBannerTextEl.textContent = `${def.icon} Pasang ${def.name}: Klik ${def.onFarmPlotOnly ? "petak tanah kebun" : "area rumput/kebun"}`;
+    }
+    buildBannerEl.classList.remove("hidden");
+  }
+
+  buildBannerEl.querySelector("#btn-build-cancel").addEventListener("click", () => setBuildMode(null));
+
+  function openBuildModal() {
+    closeModals();
+    setBuildMode(null);
+    activeModal = "build";
+    renderBuildModal();
+    buildModal.classList.remove("hidden");
+  }
+
+  function renderBuildModal() {
+    const swLv = state.upgrades.sword || 1;
+    buildResBarEl.innerHTML = `
+      <span>💰 ${state.gold}G</span>
+      <span>🪨 Tembaga: ${state.ores.copper || 0}</span>
+      <span>✨ Emas: ${state.ores.gold_ore || 0}</span>
+      <span>💎 Kristal: ${state.ores.crystal || 0}</span>
+      <span>⚔️ Pedang Lv.${swLv} (${SWORD_TIERS[swLv].dmg} DMG)</span>
+    `;
+    buildBodyEl.innerHTML = "";
+
+    // 1. Upgrade Tempa Pedang & Beliung
+    const isMaxSword = swLv >= 3;
+    const nextSw = isMaxSword ? null : SWORD_TIERS[swLv + 1];
+    const canForge = nextSw && state.gold >= nextSw.gold && hasOres(nextSw.ores);
+    const swRow = document.createElement("div");
+    swRow.className = "list-row";
+    swRow.innerHTML = `
+      <div class="list-info">
+        <strong>⚔️ Tempa Senjata &amp; Beliung (Lv.${swLv}/3)</strong>
+        <small>${
+          isMaxSword
+            ? "Pedang Kristal Bintang maksimal! (54 DMG + Tebasan Lebar)"
+            : `Berikutnya: ${nextSw.name} (${nextSw.dmg} DMG) • Biaya: ${formatOreCost(nextSw.gold, nextSw.ores)}`
+        }</small>
+      </div>
+      <button class="action-btn green" ${isMaxSword || !canForge ? "disabled" : ""}>${
+      isMaxSword ? "MAX" : "⚒️ Tempa"
+    }</button>
+    `;
+    if (!isMaxSword) {
+      swRow.querySelector("button").addEventListener("click", () => {
+        if (state.gold < nextSw.gold || !hasOres(nextSw.ores)) return;
+        state.gold -= nextSw.gold;
+        spendOres(nextSw.ores);
+        state.upgrades.sword = swLv + 1;
+        AudioFX.upgrade();
+        saveState();
+        updateHUD();
+        renderHotbar();
+        renderBuildModal();
+        showToast(`⚔️ ${nextSw.name} selesai ditempa! (${nextSw.dmg} DMG)`);
+      });
+    }
+    buildBodyEl.appendChild(swRow);
+
+    // 2. Daftar Bangunan Desa & Otomatisasi
+    Object.values(STRUCTURE_DEFS).forEach((def) => {
+      const affordable = state.gold >= def.gold && hasOres(def.ores);
+      const count = Object.values(state.structures).filter((s) => s && s.type === def.id).length;
+      const row = document.createElement("div");
+      row.className = "list-row";
+      row.innerHTML = `
+        <div class="list-info">
+          <strong>${def.icon} ${def.name} <span class="tag">Terpasang: ${count}</span></strong>
+          <small>${def.desc}</small>
+          <small style="color:#ffd866;">Biaya: ${formatOreCost(def.gold, def.ores)}</small>
+        </div>
+        <button class="action-btn green" ${!affordable ? "disabled" : ""}>🏗️ Pasang</button>
+      `;
+      row.querySelector("button").addEventListener("click", () => {
+        if (state.gold < def.gold || !hasOres(def.ores)) return;
+        closeModals();
+        setBuildMode(def.id);
+      });
+      buildBodyEl.appendChild(row);
+    });
+
+    // 3. Tombol Mode Bongkar
+    const placedTotal = Object.keys(state.structures).length;
+    const disRow = document.createElement("div");
+    disRow.className = "list-row";
+    disRow.innerHTML = `
+      <div class="list-info">
+        <strong>🧹 Mode Bongkar / Tata Ulang Desa</strong>
+        <small>Klik bangunan yang sudah terpasang untuk membongkar &amp; mengembalikan 100% Gold + Bijih.</small>
+      </div>
+      <button class="action-btn danger" ${placedTotal === 0 ? "disabled" : ""}>🧹 Bongkar</button>
+    `;
+    disRow.querySelector("button").addEventListener("click", () => {
+      closeModals();
+      setBuildMode("dismantle");
+    });
+    buildBodyEl.appendChild(disRow);
+  }
+
+  btnBuild.addEventListener("click", openBuildModal);
+  buildModal.querySelector("#btn-close-build").addEventListener("click", () => closeModals());
+  buildModal.addEventListener("click", (e) => {
+    if (e.target === buildModal) closeModals();
+  });
+
+  function waterSprinklerArea(cx, cy) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const k = `${cx + dx},${cy + dy}`;
+        if (isPlotUnlocked(cx + dx, cy + dy) && state.farm[k]) {
+          state.farm[k].tilled = true;
+          state.farm[k].watered = true;
+        }
+      }
+    }
+  }
+
+  function canPlaceStructureAt(def, tx, ty) {
+    if (tx <= 0 || tx >= COLS - 1 || ty <= 0 || ty >= ROWS - 1) return false;
+    const key = `${tx},${ty}`;
+    if (state.structures[key]) return false;
+    if (state.meteor && state.meteor.x === tx && state.meteor.y === ty) return false;
+    if (def.onFarmPlotOnly) {
+      return isPlotUnlocked(tx, ty);
+    }
+    if (inRect(tx, ty, FARM_MAX)) return false;
+    if (inRect(tx, ty, HOUSE) || (tx === HOUSE.doorX && ty === HOUSE.doorY + 1)) return false;
+    if (tx === BIN.x && ty === BIN.y) return false;
+    if (tx === QUEST_BOARD.x && ty === QUEST_BOARD.y) return false;
+    if (inRect(tx, ty, MINE_GATE) || (tx >= MINE_GATE.x1 && tx <= MINE_GATE.x2 && ty === MINE_GATE.y2 + 1)) return false;
+    if (tx === KITCHEN_SPOT.x && ty === KITCHEN_SPOT.y) return false;
+    if (inRect(tx, ty, SHOP) || inRect(tx, ty, COOP) || inRect(tx, ty, POND)) return false;
+    // Jangan tutupi posisi pemain berdiri jika struktur solid
+    if (def.solid && Math.floor(player.x / TILE) === tx && Math.floor(player.y / TILE) === ty) return false;
+    return true;
+  }
+
+  zoneHooks.onCanvasClick = function (tx, ty) {
+    if (!adv.buildMode || currentZone !== "farm") return false;
+    const key = `${tx},${ty}`;
+    const wx = (tx + 0.5) * TILE;
+    const wy = (ty + 0.5) * TILE;
+
+    if (adv.buildMode === "dismantle") {
+      const existing = state.structures[key];
+      if (!existing) {
+        AudioFX.error();
+        showToast("Tidak ada bangunan di petak itu.");
+        return true;
+      }
+      const def = STRUCTURE_DEFS[existing.type];
+      delete state.structures[key];
+      if (def) {
+        state.gold += def.gold;
+        refundOres(def.ores);
+      }
+      AudioFX.coin();
+      spawnParticles(wx, wy, "#ffd866", 14);
+      showToast(`${def ? def.name : "Bangunan"} dibongkar! 100% biaya dikembalikan.`);
+      saveState();
+      updateHUD();
+      if (Object.keys(state.structures).length === 0) setBuildMode(null);
+      return true;
+    }
+
+    const def = STRUCTURE_DEFS[adv.buildMode];
+    if (!def) {
+      setBuildMode(null);
+      return true;
+    }
+    if (state.gold < def.gold || !hasOres(def.ores)) {
+      AudioFX.error();
+      showToast("Bahan/Gold habis! Mode pasang selesai.");
+      setBuildMode(null);
+      return true;
+    }
+    if (!canPlaceStructureAt(def, tx, ty)) {
+      AudioFX.error();
+      showToast(
+        def.onFarmPlotOnly
+          ? "Sprinkler hanya bisa dipasang di atas petak tanah kebun!"
+          : "Petak ini tidak kosong! Pilih area rumput terbuka di sekitar kebun."
+      );
+      return true;
+    }
+
+    state.gold -= def.gold;
+    spendOres(def.ores);
+    state.structures[key] = { type: def.id };
+    if (def.id === "sprinkler") {
+      waterSprinklerArea(tx, ty);
+      if (mp.connected && mp.roomRef) mp.roomRef.child("farm").set(state.farm);
+    }
+    AudioFX.upgrade();
+    spawnParticles(wx, wy, "#69c97b", 18);
+    spawnText(wx, wy - 12, `${def.icon} Terpasang!`, "#86efac");
+    saveState();
+    updateHUD();
+
+    if (state.gold < def.gold || !hasOres(def.ores)) {
+      setBuildMode(null);
+      showToast(`${def.icon} ${def.name} berhasil dibangun!`);
+    } else {
+      showToast(`${def.icon} Terpasang! Klik petak lain untuk pasang lagi, atau Esc untuk selesai.`);
+    }
+    return true;
+  };
+
+  zoneHooks.isSolidFarmExtra = function (tx, ty) {
+    if (state.meteor && state.meteor.x === tx && state.meteor.y === ty) return true;
+    const st = state.structures[`${tx},${ty}`];
+    if (st && STRUCTURE_DEFS[st.type] && STRUCTURE_DEFS[st.type].solid) return true;
+    return false;
+  };
+
+  // =========================================================
+  // 5. GUA TAMBANG (DUNGEON, BIJIH, PETI & BOSS) + COMBAT
+  // =========================================================
+  function generateMineFloor(floor) {
+    mine.floor = floor;
+    mp.myMineFloor = floor;
+    if (floor > (state.deepestFloor || 1)) {
+      state.deepestFloor = floor;
+      saveState();
+    }
+    mine.rocks = {};
+    mine.monsters = [];
+    mine.clearedCount = 0;
+    const isBossFloor = floor % 3 === 0;
+    mine.stairsOpen = false;
+
+    const reserved = new Set([
+      "2,2", "2,3", "3,2", "3,3",
+      "15,10", "14,10", "15,9",
+    ]);
+
+    // Batu & Bijih
+    const rockTarget = isBossFloor ? 10 : Math.min(24, 13 + floor * 2);
+    let tries = 0;
+    while (Object.keys(mine.rocks).length < rockTarget && tries < 180) {
+      tries += 1;
+      const rx = 1 + Math.floor(Math.random() * (COLS - 2));
+      const ry = 1 + Math.floor(Math.random() * (ROWS - 2));
+      const k = `${rx},${ry}`;
+      if (reserved.has(k) || mine.rocks[k]) continue;
+      if (isBossFloor && rx >= 7 && rx <= 10 && ry >= 5 && ry <= 7) continue;
+
+      const roll = Math.random();
+      let type = "rock";
+      let hp = 30;
+      if (roll < Math.min(0.24, 0.04 + floor * 0.05) && floor >= 2) {
+        type = "crystal";
+        hp = 68;
+      } else if (roll < Math.min(0.46, 0.12 + floor * 0.08) && floor >= 2) {
+        type = "gold_ore";
+        hp = 52;
+      } else if (roll < 0.65) {
+        type = "copper";
+        hp = 38;
+      }
+      mine.rocks[k] = { type, hp, maxHp: hp };
+    }
+
+    // Peti Harta
+    const chestCount = isBossFloor ? 2 : Math.random() < 0.65 ? 1 : 0;
+    for (let c = 0; c < chestCount; c++) {
+      for (let t = 0; t < 40; t++) {
+        const cx = 4 + Math.floor(Math.random() * (COLS - 6));
+        const cy = 2 + Math.floor(Math.random() * (ROWS - 4));
+        const k = `${cx},${cy}`;
+        if (!reserved.has(k) && !mine.rocks[k]) {
+          mine.rocks[k] = { type: "chest", hp: 20, maxHp: 20 };
+          break;
+        }
+      }
+    }
+
+    // Monster Gua
+    if (isBossFloor) {
+      const bossHp = 180 + floor * 45;
+      mine.monsters.push({
+        id: "boss_" + floor,
+        type: "boss",
+        name: `Raja Slime Lt.${floor}`,
+        x: 9 * TILE,
+        y: 6.5 * TILE,
+        vx: 0,
+        vy: 0,
+        hp: bossHp,
+        maxHp: bossHp,
+        speed: 64 + floor * 3,
+        dmg: 14,
+        hopTimer: 0,
+        hitFlash: 0,
+      });
+    }
+
+    const mobCount = isBossFloor ? 2 : Math.min(7, 3 + Math.floor(floor * 0.9));
+    for (let i = 0; i < mobCount; i++) {
+      const mx = (5 + Math.floor(Math.random() * 10) + 0.5) * TILE;
+      const my = (3 + Math.floor(Math.random() * 8) + 0.5) * TILE;
+      const isBat = floor >= 2 && Math.random() < 0.45;
+      const hp = isBat ? 34 + floor * 8 : 42 + floor * 10;
+      mine.monsters.push({
+        id: `m_${floor}_${i}_${Date.now()}`,
+        type: isBat ? "bat" : "slime",
+        name: isBat ? "Kelelawar Gua" : "Slime Gua",
+        x: mx,
+        y: my,
+        vx: 0,
+        vy: 0,
+        hp,
+        maxHp: hp,
+        speed: isBat ? 98 + floor * 4 : 62 + floor * 3,
+        dmg: isBat ? 9 : 10,
+        hopTimer: Math.random() * 3,
+        hitFlash: 0,
+      });
+    }
+
+    minePillTextEl.textContent = `⛏️ Gua Tambang — Lt. ${floor}${isBossFloor ? " (👑 BOSS)" : ""}`;
+  }
+
+  function enterMine(floor = 1) {
+    closeModals();
+    setBuildMode(null);
+    currentZone = "mine";
+    generateMineFloor(floor);
+    player.x = (mine.exitTile.x + 0.5) * TILE;
+    player.y = (mine.exitTile.y + 1.15) * TILE;
+    player.facing = "down";
+    minePillEl.classList.remove("hidden");
+    AudioFX.boom();
+    showToast(
+      floor % 3 === 0
+        ? `👑 LANTAI BOSS (Lt.${floor})! Kalahkan Raja Slime untuk membuka tangga & Kristal Bintang!`
+        : `⛏️ Masuk Gua Tambang Lantai ${floor}! Tekan F / Spasi / Klik untuk menebas & menambang.`
+    );
+  }
+
+  function leaveMine(customMsg = null) {
+    currentZone = "farm";
+    mp.myMineFloor = 1;
+    minePillEl.classList.add("hidden");
+    bossBarWrapEl.classList.add("hidden");
+    player.x = 8.5 * TILE;
+    player.y = 3.45 * TILE;
+    player.facing = "down";
+    AudioFX.plant();
+    showToast(customMsg || "Kembali ke udara segar Kebun Lembah!");
+  }
+
+  zoneHudEl.querySelector("#btn-mine-exit").addEventListener("click", () => {
+    if (currentZone === "mine") leaveMine();
+  });
+
+  zoneHooks.isSolidMine = function (tx, ty) {
+    return !!mine.rocks[`${tx},${ty}`];
+  };
+
+  function checkMineProgress() {
+    const hasBoss = mine.monsters.some((m) => m.type === "boss");
+    if (hasBoss) {
+      mine.stairsOpen = false;
+      return;
+    }
+    if (!mine.stairsOpen && (mine.clearedCount >= 2 || (Object.keys(mine.rocks).length === 0 && mine.monsters.length === 0))) {
+      mine.stairsOpen = true;
+      AudioFX.upgrade();
+      spawnParticles((mine.stairsTile.x + 0.5) * TILE, (mine.stairsTile.y + 0.5) * TILE, "#ffd866", 18);
+      showToast(`🕳️ Tangga turun ke Lantai ${mine.floor + 1} telah terbuka di pojok kanan bawah!`);
+    }
+  }
+
+  function damageMineRock(tx, ty, dmg) {
+    const key = `${tx},${ty}`;
+    const rock = mine.rocks[key];
+    if (!rock) return false;
+
+    const wx = (tx + 0.5) * TILE;
+    const wy = (ty + 0.5) * TILE;
+    rock.hp -= dmg;
+    AudioFX.hit();
+    spawnParticles(wx, wy, rock.type === "crystal" ? "#38bdf8" : rock.type === "gold_ore" ? "#facc15" : "#d6d3d1", 8);
+
+    if (rock.hp <= 0) {
+      delete mine.rocks[key];
+      mine.clearedCount += 1;
+      const mult = getGoldMultiplier();
+
+      if (rock.type === "chest") {
+        const g = (65 + mine.floor * 25) * mult;
+        state.gold += g;
+        state.ores.copper += 1;
+        if (mine.floor >= 2) state.ores.gold_ore += 1;
+        if (Math.random() < 0.45) state.ores.crystal += 1;
+        AudioFX.upgrade();
+        spawnParticles(wx, wy, "#ffd866", 20);
+        spawnText(wx, wy - 14, `🎁 +${g}G + Bijih!`, "#ffd866");
+        addContestScore(30);
+      } else if (rock.type === "crystal") {
+        state.ores.crystal += 1;
+        const g = 35 * mult;
+        state.gold += g;
+        updateQuests("mine_ore", 1);
+        AudioFX.coin();
+        spawnText(wx, wy - 12, `💎 +1 Kristal (+${g}G)`, "#7dd3fc");
+        addContestScore(22);
+      } else if (rock.type === "gold_ore") {
+        state.ores.gold_ore += 1;
+        const g = 20 * mult;
+        state.gold += g;
+        updateQuests("mine_ore", 1);
+        AudioFX.coin();
+        spawnText(wx, wy - 12, `✨ +1 Emas (+${g}G)`, "#fde047");
+        addContestScore(16);
+      } else if (rock.type === "copper") {
+        state.ores.copper += 1;
+        updateQuests("mine_ore", 1);
+        AudioFX.coin();
+        spawnText(wx, wy - 12, "🪨 +1 Tembaga", "#fdba74");
+        addContestScore(12);
+      } else {
+        const g = (6 + Math.floor(Math.random() * 8)) * mult;
+        state.gold += g;
+        if (Math.random() < 0.35) {
+          state.ores.copper += 1;
+          spawnText(wx, wy - 12, `🪨 +1 Tembaga (+${g}G)`, "#fdba74");
+        } else {
+          spawnText(wx, wy - 12, `+${g}G`, "#e5e7eb");
+        }
+        updateQuests("mine_ore", 1);
+        addContestScore(10);
+      }
+      updateOreHUD();
+      saveState();
+      updateHUD();
+      updateRushUI();
+      checkMineProgress();
+    }
+    return true;
+  }
+
+  function damageMeteor(dmg) {
+    if (!state.meteor) return false;
+    const wx = (state.meteor.x + 0.5) * TILE;
+    const wy = (state.meteor.y + 0.5) * TILE;
+    state.meteor.hp -= dmg;
+    AudioFX.boom();
+    spawnParticles(wx, wy, "#c084fc", 14);
+    spawnText(wx, wy - 16, `☄️ -${dmg}`, "#f0abfc");
+
+    if (state.meteor.hp <= 0) {
+      state.meteor = null;
+      const g = 160 * getGoldMultiplier();
+      state.gold += g;
+      state.ores.crystal += 2;
+      state.ores.gold_ore += 2;
+      updateQuests("mine_ore", 2);
+      addContestScore(45);
+      AudioFX.upgrade();
+      spawnParticles(wx, wy, "#38bdf8", 28);
+      spawnText(wx, wy - 20, `☄️ +${g}G +2💎 +2✨!`, "#ffd866");
+      showToast(`☄️ Meteor Bintang pecah! Dapat +${g}G, +2 💎 Kristal Bintang & +2 ✨ Bijih Emas!`);
+      updateOreHUD();
+      saveState();
+      updateHUD();
+      updateRushUI();
+    }
+    return true;
+  }
+
+  function getFacingAngle() {
+    if (player.facing === "up") return -Math.PI / 2;
+    if (player.facing === "down") return Math.PI / 2;
+    if (player.facing === "left") return Math.PI;
+    return 0;
+  }
+
+  function performSlash() {
+    if (isSleeping || activeModal || adv.slashCooldown > 0) return false;
+    const stamCost = adv.powerBuffTimer > 0 ? 1 : 2;
+    if (state.stamina < stamCost) {
+      AudioFX.error();
+      showToast("Stamina habis! Tekan Q untuk makan makanan atau pulang beristirahat.");
+      return false;
+    }
+    state.stamina -= stamCost;
+    adv.slashCooldown = 0.23;
+    player.swingTimer = 0.2;
+
+    const tier = SWORD_TIERS[state.upgrades.sword || 1];
+    const dmg = Math.round(tier.dmg * (adv.powerBuffTimer > 0 ? 1.35 : 1));
+    const reachPx = tier.range * TILE;
+    const angle = getFacingAngle();
+
+    adv.slashArcs.push({
+      x: player.x,
+      y: player.y - 6,
+      angle,
+      radius: reachPx * 0.82,
+      color: (state.upgrades.sword || 1) >= 3 ? "#38bdf8" : (state.upgrades.sword || 1) === 2 ? "#fb923c" : "#fef08a",
+      life: 0.18,
+      maxLife: 0.18,
+    });
+    AudioFX.slash();
+
+    const target = getFacingTile();
+
+    if (currentZone === "mine") {
+      // Pukul batu di depan atau tepat di sekitar arah hadap
+      if (!damageMineRock(target.x, target.y, dmg)) {
+        // Cek petak samping arah tebasan jika petak depan kosong
+        const perpX = player.facing === "up" || player.facing === "down" ? 1 : 0;
+        const perpY = perpX === 0 ? 1 : 0;
+        if (!damageMineRock(target.x + perpX, target.y + perpY, Math.round(dmg * 0.8))) {
+          damageMineRock(target.x - perpX, target.y - perpY, Math.round(dmg * 0.8));
+        }
+      }
+
+      // Tebas semua monster dalam jangkauan
+      for (let i = mine.monsters.length - 1; i >= 0; i--) {
+        const m = mine.monsters[i];
+        const dx = m.x - player.x;
+        const dy = m.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        const hitRadius = m.type === "boss" ? reachPx + 22 : reachPx + 10;
+        if (dist <= hitRadius) {
+          m.hp -= dmg;
+          m.hitFlash = 0.16;
+          const len = Math.max(1, dist);
+          const kb = m.type === "boss" ? 95 : 185;
+          m.vx = (dx / len) * kb;
+          m.vy = (dy / len) * kb;
+          AudioFX.hit();
+          spawnParticles(m.x, m.y - 8, m.type === "boss" ? "#fb7185" : "#86efac", 10);
+          spawnText(m.x, m.y - 20, `-${dmg}`, "#fda4af");
+
+          if (m.hp <= 0) {
+            mine.monsters.splice(i, 1);
+            mine.clearedCount += 1;
+            updateQuests("slay_monster", 1);
+            const mult = getGoldMultiplier();
+            if (m.type === "boss") {
+              const g = (180 + mine.floor * 40) * mult;
+              state.gold += g;
+              state.ores.crystal += 3;
+              state.ores.gold_ore += 2;
+              addContestScore(80);
+              AudioFX.upgrade();
+              spawnParticles(m.x, m.y, "#ffd866", 32);
+              spawnText(m.x, m.y - 24, `👑 BOSS KALAH! +${g}G +3💎`, "#ffd866");
+              showToast(`👑 ${m.name} tumbang! Dapat +${g}G, +3 💎 Kristal Bintang & +2 ✨ Emas!`);
+              updateOreHUD();
+            } else {
+              const g = (22 + mine.floor * 6) * mult;
+              state.gold += g;
+              if (Math.random() < 0.35) {
+                state.ores.copper += 1;
+                updateOreHUD();
+              }
+              addContestScore(20);
+              AudioFX.coin();
+              spawnText(m.x, m.y - 16, `+${g}G`, "#ffd866");
+            }
+            saveState();
+            checkMineProgress();
+          }
+        }
+      }
+    } else {
+      // Di Kebun: Cek Meteor & Hama Kebun
+      if (
+        state.meteor &&
+        Math.hypot((state.meteor.x + 0.5) * TILE - player.x, (state.meteor.y + 0.5) * TILE - player.y) <= reachPx + 24
+      ) {
+        damageMeteor(dmg);
+      }
+
+      for (let i = adv.pests.length - 1; i >= 0; i--) {
+        const p = adv.pests[i];
+        const dist = Math.hypot(p.x - player.x, p.y - player.y);
+        if (dist <= reachPx + 20) {
+          killOrDamagePest(i, dmg, true);
+        }
+      }
+    }
+
+    updateHUD();
+    updateRushUI();
+    return true;
+  }
+
+  // =========================================================
+  // 6. SERANGAN HAMA KEBUN, PERTAHANAN & EVENT ACAK
+  // =========================================================
+  function spawnFarmPest() {
+    const plantedKeys = Object.entries(state.farm)
+      .filter(([, p]) => p && p.crop)
+      .map(([k]) => k);
+    if (plantedKeys.length === 0 || adv.pests.length >= 3) return;
+
+    const targetKey = plantedKeys[Math.floor(Math.random() * plantedKeys.length)];
+    const [tx, ty] = targetKey.split(",").map(Number);
+    const isNight = state.minutes >= 17.5 * 60;
+    const roll = Math.random();
+    let kind = "crow";
+    if (isNight) {
+      kind = roll < 0.5 ? "boar" : "night_slime";
+    }
+
+    const fromLeft = Math.random() < 0.5;
+    const sx = fromLeft ? 1.2 * TILE : (COLS - 2.2) * TILE;
+    const sy = (5.5 + Math.random() * 5) * TILE;
+
+    const cfg =
+      kind === "crow"
+        ? { name: "Gagak Pencuri", icon: "🐦‍⬛", hp: 24, speed: 92, gold: 34 }
+        : kind === "boar"
+        ? { name: "Babi Hutan", icon: "🐗", hp: 52, speed: 68, gold: 52 }
+        : { name: "Slime Malam", icon: "🟣", hp: 44, speed: 60, gold: 46 };
+
+    adv.pests.push({
+      kind,
+      ...cfg,
+      maxHp: cfg.hp,
+      x: sx,
+      y: sy,
+      targetKey,
+      targetX: (tx + 0.5) * TILE,
+      targetY: (ty + 0.5) * TILE,
+      eatTimer: 0,
+      fleeing: false,
+      hitFlash: 0,
+    });
+
+    if (currentZone === "farm") {
+      AudioFX.error();
+      showToast(`⚠️ ${cfg.icon} ${cfg.name} mengincar tanamanmu! Tebas (F/Klik) atau pasang pertahanan!`);
+    }
+  }
+
+  function killOrDamagePest(idx, dmg, byPlayer = false) {
+    const p = adv.pests[idx];
+    if (!p) return;
+    p.hp -= dmg;
+    p.hitFlash = 0.16;
+    AudioFX.hit();
+    spawnParticles(p.x, p.y - 6, "#fca5a5", 8);
+    spawnText(p.x, p.y - 18, `-${dmg}`, "#fda4af");
+
+    if (p.hp <= 0) {
+      adv.pests.splice(idx, 1);
+      const g = p.gold * getGoldMultiplier();
+      state.gold += g;
+      updateQuests("slay_monster", 1);
+      if (byPlayer) addContestScore(20);
+      AudioFX.coin();
+      spawnParticles(p.x, p.y, "#ffd866", 14);
+      spawnText(p.x, p.y - 20, `${p.icon} Kalah! +${g}G`, "#ffd866");
+      saveState();
+      updateHUD();
+    }
+  }
+
+  function trySpawnMeteorOnFarm(announce = true) {
+    if (state.meteor) return false;
+    const candidates = [];
+    for (let y = 5; y <= 11; y++) {
+      for (let x = 1; x <= 16; x++) {
+        if (inRect(x, y, FARM_MAX) || inRect(x, y, POND)) continue;
+        if (x === KITCHEN_SPOT.x && y === KITCHEN_SPOT.y) continue;
+        if (state.structures[`${x},${y}`]) continue;
+        if (Math.floor(player.x / TILE) === x && Math.floor(player.y / TILE) === y) continue;
+        candidates.push({ x, y });
+      }
+    }
+    if (candidates.length === 0) return false;
+    const spot = candidates[Math.floor(Math.random() * candidates.length)];
+    state.meteor = { x: spot.x, y: spot.y, hp: 70, maxHp: 70 };
+    saveState();
+    if (announce) {
+      const wx = (spot.x + 0.5) * TILE;
+      const wy = (spot.y + 0.5) * TILE;
+      AudioFX.boom();
+      spawnParticles(wx, wy, "#c084fc", 26);
+      spawnText(wx, wy - 18, "☄️ METEOR JATUH!", "#e879f9");
+      showToast("☄️ HUJAN METEOR! Meteor Bintang jatuh di halaman kebun — tebas untuk Kristal & Emas!");
+    }
+    return true;
+  }
+
+  // =========================================================
+  // 7. INTEGRASI INTERAKSI, UPDATE LOOP, TIDUR & RENDERER
+  // =========================================================
+  const _v4OrigOpenModal = openModal;
+  openModal = function (type, subTab = null) {
+    buildModal.classList.add("hidden");
+    cookModal.classList.add("hidden");
+    setBuildMode(null);
+    _v4OrigOpenModal(type, subTab);
+  };
+
+  const _v4OrigCloseModals = closeModals;
+  closeModals = function () {
+    buildModal.classList.add("hidden");
+    cookModal.classList.add("hidden");
+    _v4OrigCloseModals();
+  };
+
+  const _v4OrigInteractTile = interactTile;
+  interactTile = function (tx, ty) {
+    if (isSleeping || activeModal) return;
+
+    // Interaksi di dalam Gua Tambang
+    if (currentZone === "mine") {
+      const standX = Math.floor(player.x / TILE);
+      const standY = Math.floor(player.y / TILE);
+      const onExit =
+        (tx === mine.exitTile.x && ty === mine.exitTile.y) ||
+        (standX === mine.exitTile.x && standY === mine.exitTile.y);
+      const onStairs =
+        (tx === mine.stairsTile.x && ty === mine.stairsTile.y) ||
+        (standX === mine.stairsTile.x && standY === mine.stairsTile.y);
+
+      if (onExit) {
+        leaveMine();
+        return;
+      }
+      if (onStairs) {
+        if (mine.stairsOpen) {
+          enterMine(mine.floor + 1);
+        } else {
+          const hasBoss = mine.monsters.some((m) => m.type === "boss");
+          AudioFX.error();
+          showToast(
+            hasBoss
+              ? "🔒 Kalahkan 👑 Raja Slime dulu untuk membuka tangga turun!"
+              : "🔒 Hancurkan minimal 2 batu/monster dulu untuk membuka tangga turun!"
+          );
+        }
+        return;
+      }
+      performSlash();
+      return;
+    }
+
+    // Interaksi di Kebun
+    if (inRect(tx, ty, MINE_GATE)) {
+      enterMine(1);
+      return;
+    }
+    if (tx === KITCHEN_SPOT.x && ty === KITCHEN_SPOT.y) {
+      openCookModal();
+      return;
+    }
+    if (state.meteor && state.meteor.x === tx && state.meteor.y === ty) {
+      performSlash();
+      return;
+    }
+
+    // Jika ada Hama Kebun tepat di dekat petak yang diklik/dihadap -> langsung tebas!
+    const wx = (tx + 0.5) * TILE;
+    const wy = (ty + 0.5) * TILE;
+    const nearPest = adv.pests.some((p) => Math.hypot(p.x - wx, p.y - wy) < TILE * 1.15);
+    const activeTool = HOTBAR_ITEMS[activeToolIndex];
+    if (nearPest || (activeTool && activeTool.id === "sword")) {
+      performSlash();
+      return;
+    }
+
+    const prevBasketTotal = getBasketTotal();
+    const prevGold = state.gold;
+    _v4OrigInteractTile(tx, ty);
+
+    // Bonus Panen untuk Lomba 90 Detik & Bonus Golden Fever di Shipping Bin
+    const gainedItems = getBasketTotal() - prevBasketTotal;
+    if (gainedItems > 0 && isPlotUnlocked(tx, ty)) {
+      addContestScore(15 * gainedItems);
+    }
+    if (tx === BIN.x && ty === BIN.y && state.gold > prevGold && adv.goldenFeverTimer > 0) {
+      const bonus = state.gold - prevGold;
+      state.gold += bonus;
+      spawnText(wx, wy - 26, `🌟 Bonus 2× +${bonus}G!`, "#fde047");
+      saveState();
+      updateHUD();
+    }
+    updateRushUI();
+  };
+
+  // Otomatisasi Pagi Hari: Sprinkler 3x3, Kincir Angin, Event Meteor & Kembali dari Tambang
+  const _v4OrigStartSleep = startSleep;
+  startSleep = function (reason) {
+    const prevDay = state.day;
+    if (currentZone === "mine") {
+      currentZone = "farm";
+      mp.myMineFloor = 1;
+      minePillEl.classList.add("hidden");
+      bossBarWrapEl.classList.add("hidden");
+    }
+    setBuildMode(null);
+    adv.pests = [];
+
+    _v4OrigStartSleep(reason);
+
+    if (state.day > prevDay) {
+      let sprinklerCount = 0;
+      let windmillCount = 0;
+      for (const [k, st] of Object.entries(state.structures)) {
+        if (!st) continue;
+        const [sx, sy] = k.split(",").map(Number);
+        if (st.type === "sprinkler") {
+          waterSprinklerArea(sx, sy);
+          sprinklerCount += 1;
+        } else if (st.type === "windmill") {
+          windmillCount += 1;
+        }
+      }
+
+      if (windmillCount > 0) {
+        const gain = windmillCount * 85;
+        state.gold += gain;
+        const growingPlots = Object.values(state.farm).filter((p) => p && p.crop);
+        for (let i = 0; i < windmillCount * 2 && growingPlots.length > 0; i++) {
+          const pick = growingPlots[Math.floor(Math.random() * growingPlots.length)];
+          pick.growth += 1;
+        }
+        showToast(`🌬️ ${windmillCount} Kincir Angin menghasilkan +${gain}G${sprinklerCount ? ` & 💦 ${sprinklerCount} Sprinkler menyiram kebun!` : "!"}`);
+      } else if (sprinklerCount > 0) {
+        showToast(`💦 ${sprinklerCount} Sprinkler otomatis menyiram kebunmu pagi ini!`);
+      }
+
+      if (!state.meteor && Math.random() < 0.42) {
+        trySpawnMeteorOnFarm(true);
+      }
+
+      saveState();
+      updateHUD();
+      if (mp.connected && mp.roomRef) {
+        mp.roomRef.child("farm").set(state.farm);
+      }
+    }
+  };
+
+  // Keyboard Shortcuts: F (Tebas), B (Bangun), C (Masak), Q (Makan Cepat), Esc (Batal Pasang)
+  window.addEventListener("keydown", (e) => {
+    const activeEl = document.activeElement;
+    if (activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA")) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    if (e.code === "Escape" && adv.buildMode) {
+      e.preventDefault();
+      setBuildMode(null);
+      return;
+    }
+    if (activeModal) return;
+
+    if (e.code === "KeyF") {
+      e.preventDefault();
+      performSlash();
+    } else if (e.code === "KeyB") {
+      e.preventDefault();
+      openBuildModal();
+    } else if (e.code === "KeyC") {
+      e.preventDefault();
+      openCookModal();
+    } else if (e.code === "KeyQ") {
+      e.preventDefault();
+      quickEatFirstFood();
+    }
+  });
+
+  const touchAttackBtn = document.getElementById("btn-touch-attack");
+  if (touchAttackBtn) {
+    touchAttackBtn.addEventListener("click", () => performSlash());
+  }
+
+  // --- Update Loop Utama Expansion V4 ---
+  const _v4OrigUpdate = update;
+  update = function (dt) {
+    // Sesuaikan kecepatan lari pemain jika punya Buff Makanan
+    player.speed = adv.speedBuffTimer > 0 ? 250 : 185;
+
+    _v4OrigUpdate(dt);
+
+    // Sinkronkan listener Lomba Firebase jika terhubung ke Room baru
+    if (mp.connected && mp.roomRef && adv.contest.attachedRoomRef !== mp.roomRef) {
+      if (adv.contest.attachedRoomRef) adv.contest.attachedRoomRef.child("contest").off();
+      adv.contest.attachedRoomRef = mp.roomRef;
+      mp.roomRef.child("contest").on("value", (snap) => {
+        const c = snap.val();
+        if (!c) return;
+        adv.contest.scores = c.scores || {};
+        if (c.active && c.endsAt > Date.now() && c.id !== adv.contest.resolvedId) {
+          const isNew = adv.contest.id !== c.id;
+          adv.contest.active = true;
+          adv.contest.id = c.id;
+          adv.contest.endsAt = c.endsAt;
+          if (isNew) {
+            const mineEntry = c.scores && c.scores[mp.myId];
+            adv.contest.myScore = mineEntry ? mineEntry.score : 0;
+            if (!mineEntry) {
+              mp.roomRef.child(`contest/scores/${mp.myId}`).set({
+                name: mp.myName,
+                color: mp.myColor,
+                score: 0,
+              });
+            }
+          }
+          contestBannerEl.classList.remove("hidden");
+          renderContestBanner();
+        } else if (adv.contest.active && c.id === adv.contest.id && !c.active) {
+          finishContest();
+        }
+      });
+    } else if (!mp.connected && adv.contest.attachedRoomRef) {
+      adv.contest.attachedRoomRef.child("contest").off();
+      adv.contest.attachedRoomRef = null;
+    }
+
+    // Cek tangkapan ikan baru untuk skor lomba
+    const curFishTotal = Object.keys(FISH_POOL).reduce((s, k) => s + (state.basket[k] || 0), 0);
+    if (curFishTotal > adv.prevFishTotal) {
+      addContestScore((curFishTotal - adv.prevFishTotal) * 25);
+      updateRushUI();
+    }
+    adv.prevFishTotal = curFishTotal;
+
+    // Cooldown & Efek Visual
+    if (adv.slashCooldown > 0) adv.slashCooldown = Math.max(0, adv.slashCooldown - dt);
+    if (adv.invulnTimer > 0) adv.invulnTimer = Math.max(0, adv.invulnTimer - dt);
+    for (let i = adv.slashArcs.length - 1; i >= 0; i--) {
+      adv.slashArcs[i].life -= dt;
+      if (adv.slashArcs[i].life <= 0) adv.slashArcs.splice(i, 1);
+    }
+    for (let i = adv.turretBeams.length - 1; i >= 0; i--) {
+      adv.turretBeams[i].life -= dt;
+      if (adv.turretBeams[i].life <= 0) adv.turretBeams.splice(i, 1);
+    }
+
+    // Timer Lomba Live
+    if (adv.contest.active) {
+      if (Date.now() >= adv.contest.endsAt) {
+        finishContest();
+      } else {
+        renderContestBanner();
+      }
+    }
+
+    if (isSleeping || activeModal) return;
+
+    // Buff & Event Demam Emas
+    if (adv.speedBuffTimer > 0) adv.speedBuffTimer = Math.max(0, adv.speedBuffTimer - dt);
+    if (adv.powerBuffTimer > 0) adv.powerBuffTimer = Math.max(0, adv.powerBuffTimer - dt);
+    if (adv.goldenFeverTimer > 0) adv.goldenFeverTimer = Math.max(0, adv.goldenFeverTimer - dt);
+
+    const buffTags = [];
+    if (adv.goldenFeverTimer > 0) buffTags.push(`🌟 Panen Emas 2× (${Math.ceil(adv.goldenFeverTimer)}s)`);
+    if (adv.speedBuffTimer > 0) buffTags.push(`🏃 Cepat (${Math.ceil(adv.speedBuffTimer)}s)`);
+    if (adv.powerBuffTimer > 0) buffTags.push(`⚔️ Kuat (${Math.ceil(adv.powerBuffTimer)}s)`);
+    if (buffTags.length > 0) {
+      buffPillEl.textContent = buffTags.join(" • ");
+      buffPillEl.classList.remove("hidden");
+    } else {
+      buffPillEl.classList.add("hidden");
+    }
+
+    // Rush Order Timer
+    if (adv.rushOrder) {
+      adv.rushOrder.timeLeft -= dt;
+      if (adv.rushOrder.timeLeft <= 0) {
+        if (adv.rushCombo > 0) {
+          showToast("⌛ Waktu Pesanan Kilat habis! Combo direset ke x1.");
+        }
+        adv.rushCombo = 0;
+        adv.rushOrder = null;
+        adv.rushNextDelay = 5;
+      }
+      updateRushUI();
+    } else {
+      adv.rushNextDelay -= dt;
+      if (adv.rushNextDelay <= 0) {
+        generateRushOrder();
+      }
+    }
+
+    // Event Acak Kebun (Meteor Pertama Hari 1 & Demam Emas)
+    if (!adv.firstMeteorSpawned && state.day === 1 && state.minutes >= 510) {
+      adv.firstMeteorSpawned = true;
+      trySpawnMeteorOnFarm(true);
+    }
+    adv.nextEventTimer -= dt;
+    if (adv.nextEventTimer <= 0) {
+      adv.nextEventTimer = 75 + Math.random() * 45;
+      if (Math.random() < 0.55) {
+        adv.goldenFeverTimer = 45;
+        AudioFX.upgrade();
+        showToast("🌟 EVENT DEMAM EMAS! Semua hasil jual, pesanan & hadiah monster 2× LIPAT selama 45 detik!");
+      } else if (!state.meteor) {
+        trySpawnMeteorOnFarm(true);
+      }
+    }
+
+    // Simulasi Hama Kebun & Menara Pertahanan
+    adv.pestTimer -= dt;
+    if (adv.pestTimer <= 0) {
+      adv.pestTimer = 38 + Math.random() * 24;
+      spawnFarmPest();
+    }
+
+    // Menara Kristal Menembak Hama
+    adv.turretTimer -= dt;
+    if (adv.turretTimer <= 0 && adv.pests.length > 0) {
+      let fired = false;
+      for (const [k, st] of Object.entries(state.structures)) {
+        if (!st || st.type !== "turret") continue;
+        const [sx, sy] = k.split(",").map(Number);
+        const tx = (sx + 0.5) * TILE;
+        const ty = (sy + 0.3) * TILE;
+        for (let i = adv.pests.length - 1; i >= 0; i--) {
+          const p = adv.pests[i];
+          if (!p.fleeing && Math.hypot(p.x - tx, p.y - ty) <= 5.8 * TILE) {
+            adv.turretBeams.push({ x1: tx, y1: ty, x2: p.x, y2: p.y - 6, life: 0.22, maxLife: 0.22 });
+            AudioFX.zap();
+            killOrDamagePest(i, 28, false);
+            fired = true;
+            break;
+          }
+        }
+      }
+      adv.turretTimer = fired ? 1.05 : 0.35;
+    }
+
+    for (let i = adv.pests.length - 1; i >= 0; i--) {
+      const p = adv.pests[i];
+      if (p.hitFlash > 0) p.hitFlash -= dt;
+
+      // Cek Orang-orangan Sawah untuk Gagak
+      if (p.kind === "crow" && !p.fleeing) {
+        for (const [k, st] of Object.entries(state.structures)) {
+          if (st && st.type === "scarecrow") {
+            const [sx, sy] = k.split(",").map(Number);
+            if (Math.hypot(p.x - (sx + 0.5) * TILE, p.y - (sy + 0.5) * TILE) <= 4.5 * TILE) {
+              p.fleeing = true;
+              state.gold += 12;
+              AudioFX.coin();
+              spawnText(p.x, p.y - 16, "🎃 Takut! +12G", "#fde047");
+              updateHUD();
+              break;
+            }
+          }
+        }
+      }
+
+      if (p.fleeing) {
+        p.y -= 135 * dt;
+        p.x += (p.x < canvas.width / 2 ? -90 : 90) * dt;
+        if (p.y < -20 || p.x < -20 || p.x > canvas.width + 20) {
+          adv.pests.splice(i, 1);
+        }
+        continue;
+      }
+
+      const plot = state.farm[p.targetKey];
+      if (!plot || !plot.crop) {
+        p.fleeing = true;
+        continue;
+      }
+
+      const dx = p.targetX - p.x;
+      const dy = p.targetY - p.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 8) {
+        p.x += (dx / dist) * p.speed * dt;
+        p.y += (dy / dist) * p.speed * dt;
+      } else {
+        p.eatTimer += dt;
+        if (p.eatTimer >= 6.5) {
+          if (plot.growth > 0) {
+            plot.growth -= 1;
+          } else {
+            plot.crop = null;
+          }
+          if (currentZone === "farm") {
+            AudioFX.hurt();
+            spawnParticles(p.x, p.y, "#ef4444", 12);
+            showToast(`😱 ${p.icon} ${p.name} merusak 1 tanaman! Pasang 🎃 Orang-orangan atau ⚡ Menara Kristal!`);
+          }
+          saveState();
+          p.fleeing = true;
+        }
+      }
+    }
+
+    // Simulasi AI Monster di dalam Gua Tambang
+    if (currentZone === "mine") {
+      let activeBoss = null;
+      for (const m of mine.monsters) {
+        if (m.type === "boss") activeBoss = m;
+        if (m.hitFlash > 0) m.hitFlash -= dt;
+        m.hopTimer += dt * (m.type === "bat" ? 11 : 6);
+
+        // Redam knockback
+        m.vx *= Math.pow(0.06, dt);
+        m.vy *= Math.pow(0.06, dt);
+
+        const dx = player.x - m.x;
+        const dy = player.y - m.y;
+        const dist = Math.hypot(dx, dy);
+        let stepX = m.vx * dt;
+        let stepY = m.vy * dt;
+
+        if (dist > 6 && dist < 340) {
+          stepX += (dx / dist) * m.speed * dt;
+          stepY += (dy / dist) * m.speed * dt;
+        }
+
+        const nx = Math.max(TILE + 14, Math.min((COLS - 1) * TILE - 14, m.x + stepX));
+        const ny = Math.max(TILE + 14, Math.min((ROWS - 1) * TILE - 14, m.y + stepY));
+        if (m.type === "bat" || !zoneHooks.isSolidMine(Math.floor(nx / TILE), Math.floor(m.y / TILE))) {
+          m.x = nx;
+        }
+        if (m.type === "bat" || !zoneHooks.isSolidMine(Math.floor(m.x / TILE), Math.floor(ny / TILE))) {
+          m.y = ny;
+        }
+
+        // Serang Pemain jika bersentuhan
+        const hitDist = m.type === "boss" ? 30 : 20;
+        if (dist < hitDist && adv.invulnTimer <= 0) {
+          adv.invulnTimer = 0.95;
+          state.stamina = Math.max(0, state.stamina - m.dmg);
+          AudioFX.hurt();
+          spawnParticles(player.x, player.y - 10, "#ef4444", 12);
+          spawnText(player.x, player.y - 24, `-${m.dmg}⚡`, "#fca5a5");
+
+          // Dorong pemain sedikit
+          if (dist > 0.1) {
+            const kx = player.x + (dx / dist) * 18;
+            const ky = player.y + (dy / dist) * 18;
+            if (canMoveTo(kx, player.y)) player.x = kx;
+            if (canMoveTo(player.x, ky)) player.y = ky;
+          }
+          updateHUD();
+
+          if (state.stamina <= 0) {
+            const fee = Math.min(40, Math.floor(state.gold * 0.1));
+            state.gold -= fee;
+            state.stamina = 35;
+            saveState();
+            updateHUD();
+            leaveMine(`💫 Kamu kehabisan tenaga di tambang! Pak Darma menolongmu pulang (-${fee}G, Bijih aman).`);
+            return;
+          }
+        }
+      }
+
+      if (activeBoss) {
+        bossBarWrapEl.classList.remove("hidden");
+        bossBarNameEl.textContent = `👑 ${activeBoss.name}`;
+        bossBarHpEl.textContent = `${Math.max(0, activeBoss.hp)}/${activeBoss.maxHp}`;
+        bossBarFillEl.style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
+      } else {
+        bossBarWrapEl.classList.add("hidden");
+      }
+    }
+  };
+
+  // =========================================================
+  // 8. RENDERER KEBUN (GERBANG TAMBANG, DAPUR, STRUKTUR, HAMA)
+  //    & RENDERER GUA TAMBANG
+  // =========================================================
+  function drawSlashArcs() {
+    for (const s of adv.slashArcs) {
+      const alpha = Math.max(0, s.life / s.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.radius, s.angle - 0.95, s.angle + 0.95);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.radius - 4, s.angle - 0.75, s.angle + 0.75);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  zoneHooks.renderFarmStructures = function (timeSec) {
+    // 1. Gerbang Gua Tambang di Utara (x: 8..9, y: 1..2)
+    const gx = MINE_GATE.x1 * TILE;
+    const gy = MINE_GATE.y1 * TILE;
+    const gw = 2 * TILE;
+    const gh = 2 * TILE;
+
+    // Tebing batu gua
+    ctx.fillStyle = "#4b5563";
+    ctx.beginPath();
+    ctx.roundRect(gx + 2, gy + 4, gw - 4, gh - 6, 16);
+    ctx.fill();
+    ctx.fillStyle = "#374151";
+    ctx.beginPath();
+    ctx.roundRect(gx + 10, gy + 14, gw - 20, gh - 16, 14);
+    ctx.fill();
+
+    // Mulut gua gelap & kayu penyangga
+    ctx.fillStyle = "#0f141d";
+    ctx.beginPath();
+    ctx.roundRect(gx + 22, gy + 30, gw - 44, gh - 32, [22, 22, 0, 0]);
+    ctx.fill();
+    ctx.fillStyle = "#78350f";
+    ctx.fillRect(gx + 18, gy + 28, 7, gh - 30);
+    ctx.fillRect(gx + gw - 25, gy + 28, 7, gh - 30);
+    ctx.fillRect(gx + 15, gy + 24, gw - 30, 8);
+
+    // Rel kereta tambang keluar gua
+    ctx.strokeStyle = "#9ca3af";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(gx + 34, gy + gh - 2);
+    ctx.lineTo(gx + 30, gy + gh + 18);
+    ctx.moveTo(gx + gw - 34, gy + gh - 2);
+    ctx.lineTo(gx + gw - 30, gy + gh + 18);
+    ctx.stroke();
+
+    // Obor kiri-kanan gerbang
+    const flicker = Math.sin(timeSec * 10) * 1.5;
+    ctx.fillStyle = "#fb923c";
+    ctx.beginPath();
+    ctx.arc(gx + 13, gy + 44, 4.5 + flicker * 0.3, 0, Math.PI * 2);
+    ctx.arc(gx + gw - 13, gy + 44, 4.5 - flicker * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    drawWorldLabel(gx + gw / 2, gy + 10, `⚔️ GUA TAMBANG (Lt.${state.deepestFloor || 1})`, "rgba(30, 27, 58, 0.94)");
+
+    // 2. Dapur Desa Outdoor (x: 1, y: 5)
+    const kx = KITCHEN_SPOT.x * TILE;
+    const ky = KITCHEN_SPOT.y * TILE;
+    ctx.fillStyle = "#7c2d12";
+    ctx.beginPath();
+    ctx.roundRect(kx + 6, ky + 14, 36, 28, 6);
+    ctx.fill();
+    ctx.fillStyle = "#f97316";
+    ctx.fillRect(kx + 16, ky + 28, 16, 10);
+    ctx.fillStyle = "#1f2937";
+    ctx.beginPath();
+    ctx.arc(kx + 24, ky + 16, 11, 0, Math.PI * 2);
+    ctx.fill();
+    // Uap masakan
+    const steamY = (timeSec * 18) % 16;
+    ctx.fillStyle = `rgba(255,255,255,${0.6 - steamY / 28})`;
+    ctx.beginPath();
+    ctx.arc(kx + 22 + Math.sin(timeSec * 4) * 3, ky + 4 - steamY, 4, 0, Math.PI * 2);
+    ctx.fill();
+    drawWorldLabel(kx + 24, ky - 2, "🍳 MASAK");
+
+    // 3. Meteor Bintang jika ada di Kebun
+    if (state.meteor) {
+      const mx = state.meteor.x * TILE + 24;
+      const my = state.meteor.y * TILE + 24;
+      const pulse = Math.sin(timeSec * 5) * 3;
+      ctx.fillStyle = "rgba(30, 15, 45, 0.55)";
+      ctx.beginPath();
+      ctx.ellipse(mx, my + 6, 21, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#581c87";
+      ctx.beginPath();
+      ctx.arc(mx, my - 2, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.moveTo(mx - 6, my - 14 - pulse * 0.4);
+      ctx.lineTo(mx + 2, my - 4);
+      ctx.lineTo(mx - 10, my - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(mx + 6, my - 5, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      drawWorldLabel(mx, my - 24, "☄️ METEOR!", "rgba(107, 33, 168, 0.94)");
+    }
+
+    // 4. Bangunan Desa & Otomatisasi yang dipasang pemain
+    for (const [k, st] of Object.entries(state.structures)) {
+      if (!st) continue;
+      const [sx, sy] = k.split(",").map(Number);
+      const cx = (sx + 0.5) * TILE;
+      const cy = (sy + 0.5) * TILE;
+
+      if (st.type === "sprinkler") {
+        ctx.fillStyle = "#64748b";
+        ctx.beginPath();
+        ctx.arc(cx, cy + 4, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 2.5;
+        const rot = timeSec * 2.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - Math.cos(rot) * 8, cy + 4 - Math.sin(rot) * 8);
+        ctx.lineTo(cx + Math.cos(rot) * 8, cy + 4 + Math.sin(rot) * 8);
+        ctx.stroke();
+        // Percikan air halus
+        ctx.fillStyle = "rgba(96, 213, 250, 0.7)";
+        for (let d = 0; d < 3; d++) {
+          const a = rot + (d * Math.PI * 2) / 3;
+          const r = 10 + ((timeSec * 22 + d * 6) % 14);
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(a) * r, cy + 4 + Math.sin(a) * r * 0.6, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (st.type === "scarecrow") {
+        const sway = Math.sin(timeSec * 2.4 + sx) * 2;
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(cx - 2, cy - 8, 4, 24);
+        ctx.fillRect(cx - 14, cy - 4 + sway * 0.3, 28, 4);
+        ctx.fillStyle = "#d97706";
+        ctx.fillRect(cx - 8, cy - 8, 16, 14);
+        ctx.fillStyle = "#fb923c";
+        ctx.beginPath();
+        ctx.arc(cx + sway * 0.4, cy - 15, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#eab308";
+        ctx.fillRect(cx - 12 + sway * 0.4, cy - 21, 24, 4);
+      } else if (st.type === "turret") {
+        const floatY = Math.sin(timeSec * 4 + sx) * 3;
+        ctx.fillStyle = "#334155";
+        ctx.beginPath();
+        ctx.roundRect(cx - 11, cy + 2, 22, 14, 4);
+        ctx.fill();
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 19 + floatY);
+        ctx.lineTo(cx + 9, cy - 6 + floatY);
+        ctx.lineTo(cx, cy + 3 + floatY);
+        ctx.lineTo(cx - 9, cy - 6 + floatY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "rgba(125, 211, 252, 0.7)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy - 8 + floatY, 13, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (st.type === "windmill") {
+        // Menara Kincir Angin
+        ctx.fillStyle = "#e7e5e4";
+        ctx.beginPath();
+        ctx.moveTo(cx - 15, cy + 18);
+        ctx.lineTo(cx - 9, cy - 18);
+        ctx.lineTo(cx + 9, cy - 18);
+        ctx.lineTo(cx + 15, cy + 18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#991b1b";
+        ctx.beginPath();
+        ctx.moveTo(cx - 12, cy - 18);
+        ctx.lineTo(cx, cy - 30);
+        ctx.lineTo(cx + 12, cy - 18);
+        ctx.closePath();
+        ctx.fill();
+
+        // Baling-baling berputar
+        ctx.save();
+        ctx.translate(cx, cy - 14);
+        ctx.rotate(timeSec * 1.45);
+        for (let b = 0; b < 4; b++) {
+          ctx.rotate(Math.PI / 2);
+          ctx.fillStyle = "#78350f";
+          ctx.fillRect(-1.5, 0, 3, 24);
+          ctx.fillStyle = "rgba(255, 251, 235, 0.92)";
+          ctx.fillRect(1.5, 5, 7, 17);
+        }
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath();
+        ctx.arc(0, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Highlight grid saat Mode Pasang Bangunan
+    if (adv.buildMode && adv.buildMode !== "dismantle") {
+      const def = STRUCTURE_DEFS[adv.buildMode];
+      if (def) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(105, 201, 123, 0.35)";
+        ctx.lineWidth = 1;
+        for (let y = 1; y < ROWS - 1; y++) {
+          for (let x = 1; x < COLS - 1; x++) {
+            if (canPlaceStructureAt(def, x, y)) {
+              ctx.strokeRect(x * TILE + 3, y * TILE + 3, TILE - 6, TILE - 6);
+            }
+          }
+        }
+        ctx.restore();
+      }
+    }
+  };
+
+  zoneHooks.renderFarmEntities = function (timeSec) {
+    // Sinar Petir Menara Kristal
+    for (const b of adv.turretBeams) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, b.life / b.maxLife);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo((b.x1 + b.x2) / 2 + (Math.random() - 0.5) * 12, (b.y1 + b.y2) / 2 + (Math.random() - 0.5) * 12);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Hama Kebun
+    for (const p of adv.pests) {
+      const hop = Math.abs(Math.sin(timeSec * 9)) * 4;
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 8, 10, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = "22px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(p.icon, p.x, p.y - 4 - hop);
+
+      if (p.hp < p.maxHp) {
+        ctx.fillStyle = "#1f2937";
+        ctx.fillRect(p.x - 14, p.y - 22 - hop, 28, 4);
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(p.x - 14, p.y - 22 - hop, 28 * Math.max(0, p.hp / p.maxHp), 4);
+      }
+      ctx.restore();
+    }
+
+    drawSlashArcs();
+  };
+
+  // --- Renderer Penuh Gua Tambang (currentZone === "mine") ---
+  zoneHooks.renderMine = function (timeSec) {
+    // 1. Lantai & Dinding Gua Gelap
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const px = x * TILE;
+        const py = y * TILE;
+        const isWall = x === 0 || x === COLS - 1 || y === 0 || y === ROWS - 1;
+        if (isWall) {
+          ctx.fillStyle = "#1e1b26";
+          ctx.fillRect(px, py, TILE, TILE);
+          ctx.fillStyle = "#2d283a";
+          ctx.beginPath();
+          ctx.roundRect(px + 3, py + 3, TILE - 6, TILE - 6, 8);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = (x + y) % 2 === 0 ? "#282533" : "#24212e";
+          ctx.fillRect(px, py, TILE, TILE);
+          if ((x * 11 + y * 7) % 6 === 0) {
+            ctx.fillStyle = "#322e40";
+            ctx.fillRect(px + 14, py + 18, 4, 4);
+          }
+        }
+      }
+    }
+
+    // 2. Tangga Keluar (2,2) & Tangga Turun (15,10)
+    const ex = mine.exitTile.x * TILE;
+    const ey = mine.exitTile.y * TILE;
+    ctx.fillStyle = "#451a03";
+    ctx.beginPath();
+    ctx.roundRect(ex + 6, ey + 6, 36, 36, 8);
+    ctx.fill();
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = 3;
+    for (let r = 0; r < 4; r++) {
+      ctx.beginPath();
+      ctx.moveTo(ex + 13, ey + 11 + r * 8);
+      ctx.lineTo(ex + 35, ey + 11 + r * 8);
+      ctx.stroke();
+    }
+    drawWorldLabel(ex + 24, ey - 2, "🪜 KE KEBUN", "rgba(120, 53, 15, 0.92)");
+
+    const sx = mine.stairsTile.x * TILE;
+    const sy = mine.stairsTile.y * TILE;
+    ctx.fillStyle = mine.stairsOpen ? "#090d16" : "#374151";
+    ctx.beginPath();
+    ctx.roundRect(sx + 6, sy + 6, 36, 36, 8);
+    ctx.fill();
+    ctx.strokeStyle = mine.stairsOpen ? "#38bdf8" : "#6b7280";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(sx + 8, sy + 8, 32, 32);
+    drawWorldLabel(
+      sx + 24,
+      sy - 2,
+      mine.stairsOpen ? `🕳️ TURUN LT.${mine.floor + 1}` : "🔒 TERKUNCI",
+      mine.stairsOpen ? "rgba(14, 116, 144, 0.95)" : "rgba(55, 65, 81, 0.9)"
+    );
+
+    // 3. Batu Bijih & Peti Harta
+    for (const [k, rock] of Object.entries(mine.rocks)) {
+      const [rx, ry] = k.split(",").map(Number);
+      const cx = (rx + 0.5) * TILE;
+      const cy = (ry + 0.5) * TILE;
+
+      if (rock.type === "chest") {
+        ctx.fillStyle = "#92400e";
+        ctx.beginPath();
+        ctx.roundRect(cx - 15, cy - 11, 30, 22, 5);
+        ctx.fill();
+        ctx.fillStyle = "#fbbf24";
+        ctx.fillRect(cx - 15, cy - 3, 30, 4);
+        ctx.fillRect(cx - 3, cy - 5, 6, 8);
+      } else {
+        ctx.fillStyle = "#4b5563";
+        ctx.beginPath();
+        ctx.arc(cx, cy + 2, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#6b7280";
+        ctx.beginPath();
+        ctx.arc(cx - 3, cy - 2, 11, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (rock.type === "copper") {
+          ctx.fillStyle = "#f97316";
+          ctx.fillRect(cx - 7, cy - 5, 5, 5);
+          ctx.fillRect(cx + 3, cy + 1, 5, 5);
+          ctx.fillRect(cx - 2, cy + 5, 4, 4);
+        } else if (rock.type === "gold_ore") {
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(cx - 8, cy - 6, 6, 6);
+          ctx.fillRect(cx + 3, cy - 1, 6, 6);
+          ctx.fillRect(cx - 2, cy + 5, 5, 5);
+        } else if (rock.type === "crystal") {
+          const glow = 0.75 + 0.25 * Math.sin(timeSec * 5 + rx);
+          ctx.fillStyle = `rgba(56, 189, 248, ${glow})`;
+          ctx.beginPath();
+          ctx.moveTo(cx - 4, cy - 16);
+          ctx.lineTo(cx + 3, cy - 2);
+          ctx.lineTo(cx - 10, cy - 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(cx + 6, cy - 13);
+          ctx.lineTo(cx + 12, cy + 1);
+          ctx.lineTo(cx + 1, cy + 1);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      if (rock.hp < rock.maxHp) {
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(cx - 14, cy - 21, 28, 4);
+        ctx.fillStyle = "#fbbf24";
+        ctx.fillRect(cx - 14, cy - 21, 28 * Math.max(0, rock.hp / rock.maxHp), 4);
+      }
+    }
+
+    // 4. Monster Gua & Raja Slime
+    for (const m of mine.monsters) {
+      const hop = Math.abs(Math.sin(m.hopTimer)) * (m.type === "boss" ? 8 : 5);
+      const r = m.type === "boss" ? 26 : 13;
+
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.ellipse(m.x, m.y + 8, r * 0.95, r * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (m.type === "bat") {
+        const wing = Math.sin(m.hopTimer * 1.8) * 7;
+        ctx.fillStyle = m.hitFlash > 0 ? "#ffffff" : "#7e22ce";
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y - 8 - hop);
+        ctx.lineTo(m.x - 18, m.y - 14 - hop + wing);
+        ctx.lineTo(m.x - 8, m.y - 2 - hop);
+        ctx.moveTo(m.x, m.y - 8 - hop);
+        ctx.lineTo(m.x + 18, m.y - 14 - hop + wing);
+        ctx.lineTo(m.x + 8, m.y - 2 - hop);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(m.x, m.y - 7 - hop, 8, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = m.hitFlash > 0 ? "#ffffff" : m.type === "boss" ? "#e11d48" : "#22c55e";
+        ctx.beginPath();
+        ctx.ellipse(m.x, m.y - r * 0.45 - hop, r, r * 0.82, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Mata Slime
+        ctx.fillStyle = "#111827";
+        const eyeOff = m.type === "boss" ? 8 : 4;
+        ctx.beginPath();
+        ctx.arc(m.x - eyeOff, m.y - r * 0.5 - hop, m.type === "boss" ? 3.5 : 2.2, 0, Math.PI * 2);
+        ctx.arc(m.x + eyeOff, m.y - r * 0.5 - hop, m.type === "boss" ? 3.5 : 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (m.type === "boss") {
+          ctx.font = "20px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("👑", m.x, m.y - r * 1.35 - hop);
+        }
+      }
+
+      if (m.type !== "boss") {
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(m.x - 14, m.y - 26 - hop, 28, 4);
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(m.x - 14, m.y - 26 - hop, 28 * Math.max(0, m.hp / m.maxHp), 4);
+      }
+    }
+
+    // 5. Kursor, Pemain, Tebasan Pedang & Pencahayaan Obor Gua
+    drawTargetCursor();
+    if (adv.invulnTimer > 0 && Math.floor(adv.invulnTimer * 16) % 2 === 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      drawPlayer();
+      ctx.restore();
+    } else {
+      drawPlayer();
+    }
+    drawSlashArcs();
+
+    // Gelap gua atmosferik + cahaya lentera pemain & tangga
+    ctx.fillStyle = "rgba(8, 10, 20, 0.34)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    drawWarmLamp(player.x, player.y - 10, 115, 0.85);
+    drawWarmLamp(ex + 24, ey + 24, 75, 0.65);
+    if (mine.stairsOpen) drawWarmLamp(sx + 24, sy + 24, 70, 0.6);
+    if (mp.connected) {
+      for (const r of Object.values(mp.remotes)) {
+        if (r.zone === "mine" && (r.mineFloor || 1) === mine.floor) {
+          drawWarmLamp(r.x, r.y - 10, 95, 0.7);
+        }
+      }
+    }
+    ctx.restore();
+
+    // Partikel & Teks Mengambang di Gua
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+    ctx.font = "bold 14px sans-serif";
+    ctx.textAlign = "center";
+    for (const f of floatingTexts) {
+      ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+      ctx.fillStyle = "#000";
+      ctx.fillText(f.text, f.x + 1, f.y + 1);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+  };
+
+  document.getElementById("btn-import-load").addEventListener("click", () => {
+    updateOreHUD();
+    updateRushUI();
+  });
+  document.getElementById("btn-reset-save").addEventListener("click", () => {
+    if (currentZone === "mine") leaveMine();
+    setBuildMode(null);
+    adv.pests = [];
+    adv.rushCombo = 0;
+    updateOreHUD();
+    generateRushOrder();
+  });
+
+  updateOreHUD();
+  generateRushOrder();
+
   // Start Game Loop
   updateHUD();
   renderHotbar();
-  showToast("Selamat datang di Harvest Valley v3! Cek Kios, Kandang & Papan Misi.");
+  showToast("Selamat datang di Harvest Valley v4! Cek ⚔️ Gua Tambang, 🏗️ Bangun Desa, 🍳 Dapur & 🏆 Lomba!");
 
   let lastTime = performance.now();
   function loop(now) {

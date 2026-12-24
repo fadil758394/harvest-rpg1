@@ -177,7 +177,7 @@ canvas {
   font-size: 12.5px;
   font-weight: 600;
   pointer-events: none;
-  z-index: 15;
+  z-index: 23;
   max-width: 92%;
   text-align: center;
 }
@@ -390,7 +390,7 @@ canvas {
 
 .slot {
   position: relative;
-  width: 54px;
+  width: 50px;
   height: 52px;
   background: var(--panel-dark);
   border: 2px solid var(--border);
@@ -901,6 +901,264 @@ kbd {
     padding: 8px 10px;
   }
 }
+
+/* =========================
+   ACTION & VILLAGE EXPANSION UI
+   ========================= */
+
+/* Mine Dungeon Top Pill & Boss Bar */
+.zone-hud {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 16;
+  max-width: 280px;
+}
+
+.zone-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  background: rgba(18, 22, 32, 0.92);
+  border: 1.5px solid #7c66dc;
+  border-radius: 9px;
+  padding: 5px 9px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #e9d5ff;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+
+.ore-strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(20, 27, 22, 0.9);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.buff-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(68, 45, 14, 0.92);
+  border: 1px solid #ffd866;
+  border-radius: 99px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffe58f;
+}
+
+.boss-bar-wrap {
+  background: rgba(28, 12, 20, 0.94);
+  border: 1.5px solid #fb7185;
+  border-radius: 8px;
+  padding: 5px 8px;
+  min-width: 210px;
+}
+
+.boss-bar-title {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fda4af;
+  margin-bottom: 3px;
+}
+
+.boss-bar-track {
+  height: 8px;
+  background: #1a0b11;
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.boss-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #e11d48, #fb7185);
+  transition: width 0.15s ease;
+}
+
+/* Placement Mode Banner */
+.build-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20, 42, 28, 0.96);
+  border: 2px solid #69c97b;
+  border-radius: 10px;
+  padding: 7px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 21;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+  font-size: 12px;
+  font-weight: 800;
+  color: #d9fbe0;
+  max-width: calc(100% - 20px);
+}
+
+/* Rush Order Floating Card (Bottom-Right) */
+.rush-card {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 235px;
+  max-width: calc(100% - 20px);
+  background: rgba(24, 33, 25, 0.93);
+  border: 1.5px solid var(--accent);
+  border-radius: 10px;
+  padding: 7px 9px;
+  z-index: 15;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(3px);
+}
+
+.rush-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #ffd866;
+  cursor: pointer;
+}
+
+.rush-combo {
+  background: #4e2a14;
+  border: 1px solid #ff9f43;
+  color: #ffd866;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 99px;
+}
+
+.rush-body {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rush-desc {
+  font-size: 11.5px;
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.rush-timer-track {
+  height: 6px;
+  background: #121813;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.rush-timer-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b, #69c97b);
+  transition: width 0.25s linear;
+}
+
+.rush-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.rush-reward {
+  font-weight: 800;
+  color: #ffd866;
+}
+
+/* Live Co-op / Solo 90s Contest Banner */
+.contest-banner {
+  position: absolute;
+  top: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(34, 24, 12, 0.95);
+  border: 2px solid #ffd866;
+  border-radius: 10px;
+  padding: 6px 12px;
+  z-index: 18;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 250px;
+  max-width: calc(100% - 20px);
+}
+
+.contest-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffd866;
+}
+
+.contest-scores {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.contest-chip {
+  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(255, 216, 102, 0.4);
+  border-radius: 99px;
+  padding: 2px 8px;
+  color: #fff8dc;
+  font-weight: 700;
+}
+
+.resource-bar-modal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 7px 9px;
+  background: var(--panel-dark);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .rush-card {
+    width: 195px;
+    right: 6px;
+    bottom: 6px;
+    padding: 5px 7px;
+  }
+  .zone-hud {
+    top: 6px;
+    left: 6px;
+    max-width: 195px;
+  }
+}
+
 
 
 

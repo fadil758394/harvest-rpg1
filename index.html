@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Harvest Valley v3 — Indie Farming RPG</title>
+  <title>Harvest Valley v4 — Action Farming Co-op RPG</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌾</text></svg>" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -107,9 +108,11 @@
     <footer class="bottom-bar">
       <div id="hotbar" class="hotbar"></div>
       <div class="controls-hint">
-        <span><kbd>WASD</kbd>/<kbd>Panah</kbd> Jalan</span>
+        <span><kbd>WASD</kbd> Jalan</span>
         <span><kbd>Spasi</kbd>/<kbd>Klik</kbd> Aksi</span>
-        <span><kbd>1-9</kbd> Alat</span>
+        <span><kbd>F</kbd> Tebas</span>
+        <span><kbd>1-0</kbd> Alat</span>
+        <span><kbd>B</kbd> Bangun</span>
         <span><kbd>T</kbd> Chat</span>
       </div>
     </footer>
@@ -124,7 +127,10 @@
           <button data-dir="right">▶</button>
         </div>
       </div>
-      <button id="btn-touch-action" class="touch-action">AKSI</button>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="btn-touch-attack" class="touch-action" style="width:68px;background:#e76f51;color:#fff;border-color:#9c3d26;">⚔️</button>
+        <button id="btn-touch-action" class="touch-action">AKSI</button>
+      </div>
     </div>
   </div>
 
