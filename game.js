@@ -1542,12 +1542,6 @@
     boss_slime: "assets/boss_slime.png",
     boss_golem: "assets/boss_golem.png",
     cow: "assets/cow.png",
-    npc_sari: "assets/npc_sari.png",
-    npc_bima: "assets/npc_bima.png",
-    npc_lani: "assets/npc_lani.png",
-    bakery: "assets/bakery.png",
-    smithy: "assets/smithy.png",
-    fountain: "assets/fountain.png",
   };
   const SPRITES = {};
   for (const [k, src] of Object.entries(SPRITE_MANIFEST)) {
@@ -8322,38 +8316,35 @@
       }
       drawWorldLabel(bx + bw / 2, by - 6, label, bgCol);
     };
-    drawVBuilding(V_BAKERY, spriteReady("bakery") || shopImg, "🍞 KEDAI BU SARI", "rgba(180, 83, 9, 0.94)");
-    drawVBuilding(V_SMITHY, spriteReady("smithy") || shopImg, "⚒️ BENGKEL BIMA", "rgba(51, 65, 85, 0.94)");
+    drawVBuilding(V_BAKERY, shopImg, "🍞 KEDAI BU SARI", "rgba(180, 83, 9, 0.94)");
+    drawVBuilding(V_SMITHY, shopImg, "⚒️ BENGKEL BIMA", "rgba(51, 65, 85, 0.94)");
     drawVBuilding(V_HOUSE1, houseImg, "🏡 RUMAH WARGA", "rgba(58, 42, 28, 0.88)");
     drawVBuilding(V_HOUSE2, houseImg, "🏡 RUMAH WARGA", "rgba(58, 42, 28, 0.88)");
     drawVBuilding(V_HOUSE3, houseImg, "🏡 RUMAH WARGA", "rgba(58, 42, 28, 0.88)");
 
-    // 5. Air Mancur Alun-Alun Tengah (Sprite Pixel Art + Riak Air)
+    // 5. Air Mancur Alun-Alun Tengah
     const fx = V_FOUNTAIN.x1 * TILE;
     const fy = V_FOUNTAIN.y1 * TILE;
     const fw = 3 * TILE;
     const fh = 3 * TILE;
-    const fImg = spriteReady("fountain");
-    if (fImg) {
-      const fSize = 136;
-      const fW = Math.round(fSize * (fImg.naturalWidth / fImg.naturalHeight));
-      ctx.drawImage(fImg, fx + (fw - fW) / 2, fy + (fh - fSize) / 2 - 4, fW, fSize);
-      const shimmer = 0.25 + 0.35 * Math.sin(timeSec * 4);
-      ctx.strokeStyle = `rgba(224, 242, 254, ${shimmer.toFixed(2)})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(fx + fw / 2, fy + fh / 2 + 12, 16 + Math.sin(timeSec * 3.5) * 6, 8 + Math.sin(timeSec * 3.5) * 3, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = "#64748b";
-      ctx.beginPath();
-      ctx.ellipse(fx + fw / 2, fy + fh / 2, 54, 42, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#38bdf8";
-      ctx.beginPath();
-      ctx.ellipse(fx + fw / 2, fy + fh / 2, 44, 33, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.fillStyle = "#64748b";
+    ctx.beginPath();
+    ctx.ellipse(fx + fw / 2, fy + fh / 2, 54, 42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.ellipse(fx + fw / 2, fy + fh / 2, 44, 33, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const ripple = 10 + Math.sin(timeSec * 4) * 5;
+    ctx.strokeStyle = "rgba(224, 242, 254, 0.8)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(fx + fw / 2, fy + fh / 2 - 4, ripple * 1.4, ripple, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#e2e8f0";
+    ctx.beginPath();
+    ctx.arc(fx + fw / 2, fy + fh / 2 - 10, 10, 0, Math.PI * 2);
+    ctx.fill();
     if (donatedGoal) {
       drawWorldLabel(fx + fw / 2, fy - 10, "✨ ALUN-ALUN MERIAH (+10% JUAL)", "rgba(202, 138, 4, 0.94)");
     } else {
@@ -8389,30 +8380,18 @@
       ctx.beginPath();
       ctx.ellipse(npc.x, npc.y + 8, 12, 5, 0, 0, Math.PI * 2);
       ctx.fill();
-      const nImg = spriteReady(`npc_${npc.id}`);
-      if (nImg) {
-        const nH = 52;
-        const nW = Math.round(nH * (nImg.naturalWidth / nImg.naturalHeight));
-        const flipX = npc.dir < 0 ? -1 : 1;
-        ctx.save();
-        ctx.translate(npc.x, npc.y + 6 - bob);
-        ctx.scale(flipX, 1);
-        ctx.drawImage(nImg, -nW / 2, -nH + 6, nW, nH);
-        ctx.restore();
-      } else {
-        ctx.fillStyle = npc.shirt;
-        ctx.fillRect(npc.x - 9, npc.y - 14 - bob, 18, 17);
-        ctx.fillStyle = "#1f2937";
-        ctx.fillRect(npc.x - 8, npc.y + 2 - bob, 6, 7);
-        ctx.fillRect(npc.x + 2, npc.y + 2 - bob, 6, 7);
-        ctx.fillStyle = "#f2c6a0";
-        ctx.beginPath();
-        ctx.arc(npc.x, npc.y - 22 - bob, 9, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = npc.hair;
-        ctx.fillRect(npc.x - 9, npc.y - 31 - bob, 18, 8);
-      }
-      drawWorldLabel(npc.x, npc.y - 48 - bob, npc.name, "rgba(38, 28, 20, 0.9)");
+      ctx.fillStyle = npc.shirt;
+      ctx.fillRect(npc.x - 9, npc.y - 14 - bob, 18, 17);
+      ctx.fillStyle = "#1f2937";
+      ctx.fillRect(npc.x - 8, npc.y + 2 - bob, 6, 7);
+      ctx.fillRect(npc.x + 2, npc.y + 2 - bob, 6, 7);
+      ctx.fillStyle = "#f2c6a0";
+      ctx.beginPath();
+      ctx.arc(npc.x, npc.y - 22 - bob, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = npc.hair;
+      ctx.fillRect(npc.x - 9, npc.y - 31 - bob, 18, 8);
+      drawWorldLabel(npc.x, npc.y - 40 - bob, npc.name, "rgba(38, 28, 20, 0.9)");
     }
 
     drawTargetCursor();
