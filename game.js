@@ -2481,7 +2481,8 @@
   };
 
   window.addEventListener("keydown", (e) => {
-    if (activeModal === "save" && document.activeElement === saveTextarea) return;
+    const activeEl = document.activeElement;
+    if (activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA")) return;
     keys[e.code] = true;
 
     if (e.code === "Escape" && activeModal) {
@@ -2632,19 +2633,34 @@
     myColor: ["#2a9d8f", "#e76f51", "#457b9d", "#9b5de5", "#e9c46a"][Math.floor(Math.random() * 5)],
     roomRef: null,
     myRef: null,
+    chatListenerRef: null,
     remotes: {},
     syncTimer: 0,
     lastSent: "",
+    joinedAt: 0,
+    chatOpen: false,
+    chatBubbles: {},
   };
 
-  // Tambah tombol 🌐 di HUD & Modal Multiplayer otomatis
+  // Tambah tombol 🌐 & 💬 di HUD, Modal Multiplayer, serta Panel Chat Realtime
   const hudRightEl = document.querySelector(".hud-right");
   const btnMp = document.createElement("button");
   btnMp.id = "btn-mp";
   btnMp.className = "icon-btn";
   btnMp.title = "Multiplayer Online";
   btnMp.textContent = "🌐";
-  if (hudRightEl) hudRightEl.prepend(btnMp);
+
+  const btnChat = document.createElement("button");
+  btnChat.id = "btn-chat";
+  btnChat.className = "icon-btn rel-btn";
+  btnChat.title = "Chat Co-op (T)";
+  btnChat.innerHTML = '💬<span id="chat-dot" class="dot hidden"></span>';
+
+  if (hudRightEl) {
+    hudRightEl.prepend(btnChat);
+    hudRightEl.prepend(btnMp);
+  }
+  const chatDot = btnChat.querySelector("#chat-dot");
 
   const mpModal = document.createElement("div");
   mpModal.className = "modal hidden";
@@ -2667,7 +2683,27 @@
       </div>
     </div>
   `;
-  document.querySelector(".stage-wrap").appendChild(mpModal);
+  const stageWrapEl = document.querySelector(".stage-wrap");
+  stageWrapEl.appendChild(mpModal);
+
+  const chatPanel = document.createElement("div");
+  chatPanel.id = "chat-panel";
+  chatPanel.className = "chat-panel hidden";
+  chatPanel.innerHTML = `
+    <div class="chat-head">
+      <div class="chat-title">
+        <span>💬 Chat Room</span>
+        <span id="chat-room-badge" class="chat-room-badge">Offline</span>
+      </div>
+      <button id="btn-close-chat" class="icon-btn" title="Tutup Chat (Esc)">✕</button>
+    </div>
+    <div id="chat-messages" class="chat-messages"></div>
+    <form id="chat-form" class="chat-form" autocomplete="off">
+      <input id="chat-input" class="chat-input" type="text" maxlength="140" placeholder="Gabung room dulu..." disabled />
+      <button id="chat-send" type="submit" class="action-btn green chat-send" disabled>Kirim</button>
+    </form>
+  `;
+  stageWrapEl.appendChild(chatPanel);
 
   const mpStatus = mpModal.querySelector("#mp-status");
   const mpNameInput = mpModal.querySelector("#mp-name");
@@ -2676,8 +2712,163 @@
   const btnMpLeave = mpModal.querySelector("#btn-mp-leave");
   mpNameInput.value = mp.myName;
 
+  const chatRoomBadge = chatPanel.querySelector("#chat-room-badge");
+  const chatMessagesEl = chatPanel.querySelector("#chat-messages");
+  const chatForm = chatPanel.querySelector("#chat-form");
+  const chatInput = chatPanel.querySelector("#chat-input");
+  const chatSendBtn = chatPanel.querySelector("#chat-send");
+
+  function clearMovementKeys() {
+    for (const k of Object.keys(keys)) keys[k] = false;
+  }
+
+  function formatChatTime(ts) {
+    const d = ts ? new Date(ts) : new Date();
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return `${hh}:${mm}`;
+  }
+
+  function openMpModal() {
+    closeModals();
+    activeModal = "mp";
+    mpModal.classList.remove("hidden");
+  }
+
+  function setChatOpen(open, focusInput = false) {
+    mp.chatOpen = !!open;
+    chatPanel.classList.toggle("hidden", !mp.chatOpen);
+    if (mp.chatOpen) {
+      chatDot.classList.add("hidden");
+      chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+      if (focusInput && mp.connected) {
+        clearMovementKeys();
+        chatInput.focus();
+      }
+    } else if (document.activeElement === chatInput) {
+      chatInput.blur();
+    }
+  }
+
+  function renderChatOfflineState() {
+    chatRoomBadge.textContent = "Offline";
+    chatRoomBadge.classList.remove("online");
+    chatInput.disabled = true;
+    chatInput.value = "";
+    chatInput.placeholder = "Gabung room dulu...";
+    chatSendBtn.disabled = true;
+    chatMessagesEl.innerHTML = "";
+
+    const note = document.createElement("div");
+    note.className = "chat-offline-note";
+    const text = document.createElement("span");
+    text.textContent = "Gabung Room Co-op dulu untuk chat realtime dengan teman!";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "action-btn green";
+    btn.textContent = "🌐 Buat / Gabung Room";
+    btn.addEventListener("click", openMpModal);
+    note.append(text, btn);
+    chatMessagesEl.appendChild(note);
+  }
+
+  function appendChatMessage(msg) {
+    if (!msg || !msg.text) return;
+
+    const item = document.createElement("div");
+    if (msg.type === "system") {
+      item.className = "chat-msg system";
+      item.textContent = msg.text;
+    } else {
+      const isMine = msg.senderId === mp.myId;
+      item.className = isMine ? "chat-msg mine" : "chat-msg";
+
+      const meta = document.createElement("div");
+      meta.className = "chat-msg-meta";
+
+      const author = document.createElement("span");
+      author.className = "chat-author";
+      author.style.color = msg.color || "#69c97b";
+      author.textContent = isMine ? `${msg.name || mp.myName} (Kamu)` : (msg.name || "Teman");
+
+      const time = document.createElement("span");
+      time.className = "chat-time";
+      time.textContent = formatChatTime(msg.ts);
+
+      const body = document.createElement("div");
+      body.className = "chat-text";
+      body.textContent = msg.text;
+
+      meta.append(author, time);
+      item.append(meta, body);
+    }
+
+    chatMessagesEl.appendChild(item);
+    while (chatMessagesEl.children.length > 50) {
+      chatMessagesEl.removeChild(chatMessagesEl.firstChild);
+    }
+    chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+  }
+
+  function sendChatMessage(rawText) {
+    const text = rawText.trim().slice(0, 140);
+    if (!text) return;
+    if (!mp.connected || !mp.roomRef) {
+      showToast("Gabung Room Co-op dulu untuk mengirim chat!");
+      return;
+    }
+    mp.roomRef.child("chat").push({
+      type: "msg",
+      senderId: mp.myId,
+      name: mp.myName,
+      color: mp.myColor,
+      text,
+      ts: firebase.database.ServerValue.TIMESTAMP,
+    });
+  }
+
+  renderChatOfflineState();
+
   [mpNameInput, mpRoomInput].forEach((el) => {
     el.addEventListener("keydown", (e) => e.stopPropagation());
+  });
+
+  chatInput.addEventListener("focus", clearMovementKeys);
+  chatInput.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.code === "Escape") {
+      e.preventDefault();
+      setChatOpen(false);
+    }
+  });
+
+  chatForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = chatInput.value;
+    if (!val.trim()) return;
+    sendChatMessage(val);
+    chatInput.value = "";
+  });
+
+  btnChat.addEventListener("click", () => {
+    setChatOpen(!mp.chatOpen, !mp.chatOpen);
+  });
+  chatPanel.querySelector("#btn-close-chat").addEventListener("click", () => {
+    setChatOpen(false);
+  });
+
+  window.addEventListener("keydown", (e) => {
+    const activeEl = document.activeElement;
+    if (activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA")) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    if (e.code === "KeyT" && !activeModal) {
+      e.preventDefault();
+      setChatOpen(true, true);
+    } else if (e.code === "Escape" && !activeModal && mp.chatOpen) {
+      e.preventDefault();
+      setChatOpen(false);
+    }
   });
 
   function initFirebase() {
@@ -2697,7 +2888,18 @@
 
   function leaveRoom() {
     if (!mp.connected) return;
+    if (mp.roomRef) {
+      mp.roomRef.child("chat").push({
+        type: "system",
+        text: `${mp.myName} keluar dari room.`,
+        ts: firebase.database.ServerValue.TIMESTAMP,
+      });
+    }
     if (mp.myRef) mp.myRef.remove();
+    if (mp.chatListenerRef) {
+      mp.chatListenerRef.off();
+      mp.chatListenerRef = null;
+    }
     if (mp.roomRef) {
       mp.roomRef.child("players").off();
       mp.roomRef.child("farm").off();
@@ -2706,9 +2908,12 @@
     mp.connected = false;
     mp.roomCode = "";
     mp.remotes = {};
+    mp.chatBubbles = {};
     btnMp.textContent = "🌐";
     mpStatus.textContent = "Status: Mode Solo (Offline)";
     btnMpLeave.classList.add("hidden");
+    chatDot.classList.add("hidden");
+    renderChatOfflineState();
     showToast("Keluar dari room. Kembali ke Mode Solo.");
   }
 
@@ -2724,6 +2929,8 @@
     if (mp.connected) leaveRoom();
     mp.myName = name;
     mp.roomCode = code;
+    mp.joinedAt = Date.now();
+    mp.chatBubbles = {};
     localStorage.setItem("hv_mp_name", name);
 
     mp.roomRef = fbDb.ref("rooms/" + code);
@@ -2800,13 +3007,47 @@
         }
       });
 
+      // Aktifkan Chat Realtime Room
+      chatMessagesEl.innerHTML = "";
+      chatRoomBadge.textContent = code;
+      chatRoomBadge.classList.add("online");
+      chatInput.disabled = false;
+      chatInput.placeholder = "Ketik pesan... (Enter kirim)";
+      chatSendBtn.disabled = false;
+
+      mp.chatListenerRef = mp.roomRef.child("chat").limitToLast(40);
+      mp.chatListenerRef.on("child_added", (snap) => {
+        const msg = snap.val();
+        if (!msg) return;
+        appendChatMessage(msg);
+
+        const isLive = !msg.ts || msg.ts >= mp.joinedAt - 1500;
+        if (isLive && msg.type !== "system") {
+          if (msg.senderId) {
+            mp.chatBubbles[msg.senderId] = {
+              text: msg.text,
+              expiresAt: performance.now() + 4500,
+            };
+          }
+          if (!mp.chatOpen && msg.senderId !== mp.myId) {
+            chatDot.classList.remove("hidden");
+          }
+        }
+      });
+
+      mp.roomRef.child("chat").push({
+        type: "system",
+        text: `${mp.myName} bergabung ke room!`,
+        ts: firebase.database.ServerValue.TIMESTAMP,
+      });
+
       mp.connected = true;
       btnMp.textContent = "🟢";
       mpStatus.textContent = `Terhubung di Room: ${code} (Bagikan kode ini ke teman)`;
       btnMpLeave.classList.remove("hidden");
       closeModals();
       AudioFX.upgrade();
-      showToast(`Masuk Room ${code}! Ajak teman pakai kode yang sama.`);
+      showToast(`Masuk Room ${code}! Tekan 💬 atau T untuk chat bareng teman.`);
     } catch (err) {
       AudioFX.error();
       showToast("Gagal terhubung ke Firebase. Cek config & Test Mode.");
@@ -2826,11 +3067,7 @@
     _fbOrigCloseModals();
   };
 
-  btnMp.addEventListener("click", () => {
-    closeModals();
-    activeModal = "mp";
-    mpModal.classList.remove("hidden");
-  });
+  btnMp.addEventListener("click", openMpModal);
   mpModal.querySelector("#btn-close-mp").addEventListener("click", () => closeModals());
   mpModal.addEventListener("click", (e) => {
     if (e.target === mpModal) closeModals();
@@ -2893,10 +3130,43 @@
     }
   };
 
-  // Gambar karakter teman di Canvas
+  function drawSpeechBubble(cx, cy, rawText) {
+    const text = rawText.length > 34 ? rawText.slice(0, 33) + "…" : rawText;
+    ctx.save();
+    ctx.font = "bold 11.5px sans-serif";
+    const w = Math.max(36, ctx.measureText(text).width + 16);
+    const h = 22;
+    const bx = Math.max(w / 2 + 8, Math.min(canvas.width - w / 2 - 8, cx));
+    const by = Math.max(h + 8, cy);
+
+    ctx.fillStyle = "rgba(255, 252, 240, 0.96)";
+    ctx.strokeStyle = "#253326";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx - w / 2, by - h, w, h, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    const tipX = Math.max(bx - w / 2 + 10, Math.min(bx + w / 2 - 10, cx));
+    ctx.beginPath();
+    ctx.moveTo(tipX - 5, by - 1);
+    ctx.lineTo(tipX + 5, by - 1);
+    ctx.lineTo(tipX, by + 5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#1b241c";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, bx, by - h / 2 + 0.5);
+    ctx.restore();
+  }
+
+  // Gambar karakter teman & balon chat di Canvas
   const _fbOrigDrawPlayer = drawPlayer;
   drawPlayer = function () {
-    for (const r of Object.values(mp.remotes)) {
+    const now = performance.now();
+    for (const [id, r] of Object.entries(mp.remotes)) {
       const bob = r.moving ? Math.abs(Math.sin(r.walkTimer)) * 4 : 0;
       ctx.fillStyle = "rgba(0,0,0,0.28)";
       ctx.beginPath();
@@ -2918,8 +3188,28 @@
       ctx.fillRect(r.x - 8, r.y - 35 - bob, 16, 7);
 
       drawWorldLabel(r.x, r.y - 40 - bob, r.name, "rgba(26, 74, 62, 0.9)");
+
+      const bubble = mp.chatBubbles[id];
+      if (bubble) {
+        if (now < bubble.expiresAt) {
+          drawSpeechBubble(r.x, r.y - 56 - bob, bubble.text);
+        } else {
+          delete mp.chatBubbles[id];
+        }
+      }
     }
+
     _fbOrigDrawPlayer();
+
+    const myBubble = mp.chatBubbles[mp.myId];
+    if (myBubble) {
+      if (now < myBubble.expiresAt) {
+        const myBob = player.moving ? Math.abs(Math.sin(player.walkTimer)) * 4 : 0;
+        drawSpeechBubble(player.x, player.y - 46 - myBob, myBubble.text);
+      } else {
+        delete mp.chatBubbles[mp.myId];
+      }
+    }
   };
 
   // Start Game Loop
