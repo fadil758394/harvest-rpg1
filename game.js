@@ -538,6 +538,7 @@
 
   const keys = {};
   const touchDir = { up: false, down: false, left: false, right: false };
+  const analogInput = { x: 0, y: 0, active: false, pointerId: null };
   const particles = [];
   const floatingTexts = [];
   const raindrops = Array.from({ length: 80 }, () => ({
@@ -1510,19 +1511,29 @@
     }
     uiTime.textContent = formatTime(state.minutes);
 
-    // Gerakan Pemain
-    let dx = 0;
-    let dy = 0;
-    if (keys["KeyW"] || keys["ArrowUp"] || touchDir.up) dy -= 1;
-    if (keys["KeyS"] || keys["ArrowDown"] || touchDir.down) dy += 1;
-    if (keys["KeyA"] || keys["ArrowLeft"] || touchDir.left) dx -= 1;
-    if (keys["KeyD"] || keys["ArrowRight"] || touchDir.right) dx += 1;
+    // Gerakan Pemain (Keyboard + Analog Sentuh 360°)
+    let kx = 0;
+    let ky = 0;
+    if (keys["KeyW"] || keys["ArrowUp"] || touchDir.up) ky -= 1;
+    if (keys["KeyS"] || keys["ArrowDown"] || touchDir.down) ky += 1;
+    if (keys["KeyA"] || keys["ArrowLeft"] || touchDir.left) kx -= 1;
+    if (keys["KeyD"] || keys["ArrowRight"] || touchDir.right) kx += 1;
+    if (kx !== 0 || ky !== 0) {
+      const kLen = Math.hypot(kx, ky);
+      kx /= kLen;
+      ky /= kLen;
+    }
 
-    player.moving = dx !== 0 || dy !== 0;
+    let dx = kx + analogInput.x;
+    let dy = ky + analogInput.y;
+    const len = Math.hypot(dx, dy);
+
+    player.moving = len > 0.001;
     if (player.moving) {
-      const len = Math.hypot(dx, dy);
-      dx /= len;
-      dy /= len;
+      if (len > 1) {
+        dx /= len;
+        dy /= len;
+      }
 
       if (Math.abs(dx) > Math.abs(dy)) {
         player.facing = dx > 0 ? "right" : "left";
@@ -1536,7 +1547,7 @@
       if (canMoveTo(nx, player.y)) player.x = nx;
       if (canMoveTo(player.x, ny)) player.y = ny;
 
-      player.walkTimer += dt * 10;
+      player.walkTimer += dt * 10 * Math.max(0.45, Math.min(1, len));
     } else {
       player.walkTimer = 0;
     }
@@ -3385,14 +3396,82 @@
     }
   });
 
-  // Kontrol Sentuh
-  document.querySelectorAll(".dpad button").forEach((btn) => {
-    const dir = btn.dataset.dir;
-    const set = (v) => (e) => { e.preventDefault(); touchDir[dir] = v; };
-    btn.addEventListener("pointerdown", set(true));
-    btn.addEventListener("pointerup", set(false));
-    btn.addEventListener("pointerleave", set(false));
-  });
+  // Kontrol Sentuh — Analog Joystick Virtual (360° & Multi-touch)
+  const analogStickEl = document.getElementById("analog-stick");
+  const analogKnobEl = document.getElementById("analog-knob");
+
+  if (analogStickEl && analogKnobEl) {
+    const DEADZONE = 0.14;
+
+    const resetAnalog = () => {
+      analogInput.x = 0;
+      analogInput.y = 0;
+      analogInput.active = false;
+      analogInput.pointerId = null;
+      analogStickEl.classList.remove("active");
+      analogKnobEl.style.transform = "translate(-50%, -50%) translate3d(0px, 0px, 0)";
+    };
+
+    const updateAnalogFromPoint = (clientX, clientY) => {
+      const rect = analogStickEl.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const knobRadius = (analogKnobEl.offsetWidth || 50) / 2;
+      const maxRadius = Math.max(20, rect.width / 2 - knobRadius * 0.45);
+
+      const rawX = clientX - centerX;
+      const rawY = clientY - centerY;
+      const dist = Math.hypot(rawX, rawY);
+      const clampedDist = Math.min(dist, maxRadius);
+      const angle = Math.atan2(rawY, rawX);
+      const clampedX = dist > 0 ? Math.cos(angle) * clampedDist : 0;
+      const clampedY = dist > 0 ? Math.sin(angle) * clampedDist : 0;
+
+      analogKnobEl.style.transform = `translate(-50%, -50%) translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0)`;
+
+      const norm = clampedDist / maxRadius;
+      if (norm <= DEADZONE) {
+        analogInput.x = 0;
+        analogInput.y = 0;
+      } else {
+        const scaled = (norm - DEADZONE) / (1 - DEADZONE);
+        analogInput.x = Math.cos(angle) * scaled;
+        analogInput.y = Math.sin(angle) * scaled;
+      }
+    };
+
+    analogStickEl.addEventListener("pointerdown", (e) => {
+      if (analogInput.active) return;
+      e.preventDefault();
+      analogInput.active = true;
+      analogInput.pointerId = e.pointerId;
+      analogStickEl.classList.add("active");
+      if (analogStickEl.setPointerCapture) {
+        try { analogStickEl.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      updateAnalogFromPoint(e.clientX, e.clientY);
+    });
+
+    analogStickEl.addEventListener("pointermove", (e) => {
+      if (!analogInput.active || e.pointerId !== analogInput.pointerId) return;
+      e.preventDefault();
+      updateAnalogFromPoint(e.clientX, e.clientY);
+    });
+
+    const endAnalog = (e) => {
+      if (!analogInput.active) return;
+      if (e && e.pointerId !== undefined && e.pointerId !== analogInput.pointerId) return;
+      resetAnalog();
+    };
+
+    analogStickEl.addEventListener("pointerup", endAnalog);
+    analogStickEl.addEventListener("pointercancel", endAnalog);
+    analogStickEl.addEventListener("lostpointercapture", endAnalog);
+    window.addEventListener("blur", resetAnalog);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) resetAnalog();
+    });
+  }
 
   document.getElementById("btn-touch-action").addEventListener("click", () => {
     const target = getFacingTile();

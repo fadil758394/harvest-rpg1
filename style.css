@@ -463,39 +463,93 @@ kbd {
   padding: 4px 6px;
 }
 
-.dpad {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
+.analog-stick {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, rgba(37, 51, 38, 0.72) 0%, rgba(20, 29, 21, 0.92) 72%, rgba(15, 22, 16, 0.96) 100%);
+  border: 2.5px solid var(--border);
+  box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.dpad-mid { display: flex; gap: 4px; }
+.analog-stick.active {
+  border-color: var(--accent);
+  box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.6), 0 0 14px rgba(232, 176, 84, 0.32);
+}
 
-.dpad button, .touch-action {
-  background: var(--panel);
-  color: var(--text);
-  border: 2px solid var(--border);
+.analog-ring {
+  position: absolute;
+  inset: 10px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(243, 239, 230, 0.16);
+  pointer-events: none;
+}
+
+.analog-dir {
+  position: absolute;
+  font-size: 9px;
+  line-height: 1;
+  color: rgba(243, 239, 230, 0.32);
+  pointer-events: none;
+  transition: color 0.12s ease;
+}
+
+.analog-dir.up { top: 3px; left: 50%; transform: translateX(-50%); }
+.analog-dir.down { bottom: 3px; left: 50%; transform: translateX(-50%); }
+.analog-dir.left { left: 4px; top: 50%; transform: translateY(-50%); }
+.analog-dir.right { right: 4px; top: 50%; transform: translateY(-50%); }
+
+.analog-stick.active .analog-dir {
+  color: rgba(232, 176, 84, 0.5);
+}
+
+.analog-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f8db98 0%, #e0a344 58%, #9e6b21 100%);
+  border: 2.5px solid #fff2cf;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.55), inset 0 -3px 6px rgba(92, 54, 12, 0.45);
+  transform: translate(-50%, -50%) translate3d(0px, 0px, 0);
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), filter 0.12s ease;
+  pointer-events: none;
+}
+
+.analog-stick.active .analog-knob {
+  transition: none;
+  filter: brightness(1.08);
+}
+
+.touch-action {
+  background: var(--accent);
+  color: #1c1409;
+  border: 2px solid #9e712a;
   border-radius: 10px;
   font-weight: 800;
   cursor: pointer;
-}
-
-.dpad button { width: 46px; height: 42px; font-size: 16px; }
-.touch-action {
   width: 96px;
   height: 64px;
-  background: var(--accent);
-  color: #1c1409;
-  border-color: #9e712a;
   font-size: 15px;
 }
 
 .hidden { display: none !important; }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
   .controls-hint { display: none; }
   .touch-controls { display: flex; }
+}
+
+@media (max-width: 760px) {
   .slot { width: 45px; height: 46px; }
 }
 /* Kotak Dialog RPG */
@@ -1572,11 +1626,15 @@ kbd {
 /* =========================================================
    PATCH V7: PWA, MOBILE TOUCH ERGONOMICS & POLISH
    ========================================================= */
-html, body, button, .dpad button, .touch-action, .touch-mini {
+html, body, button, .touch-action, .touch-mini {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.dpad button, .touch-action, .touch-mini {
+.analog-stick {
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.analog-stick, .touch-action, .touch-mini {
   user-select: none;
   -webkit-user-select: none;
 }
@@ -1611,7 +1669,7 @@ html, body, button, .dpad button, .touch-action, .touch-mini {
   color: #fff;
   border-color: #9c3d26;
 }
-.touch-action:active, .dpad button:active {
+.touch-action:active {
   transform: scale(0.93);
   filter: brightness(1.08);
 }

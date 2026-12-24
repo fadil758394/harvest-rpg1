@@ -157,13 +157,14 @@
 
     <!-- Kontrol Sentuh (Mobile) -->
     <div class="touch-controls">
-      <div class="dpad">
-        <button data-dir="up">▲</button>
-        <div class="dpad-mid">
-          <button data-dir="left">◀</button>
-          <button data-dir="down">▼</button>
-          <button data-dir="right">▶</button>
+      <div id="analog-stick" class="analog-stick" aria-label="Analog Joystick" role="application">
+        <div class="analog-ring">
+          <span class="analog-dir up">▲</span>
+          <span class="analog-dir down">▼</span>
+          <span class="analog-dir left">◀</span>
+          <span class="analog-dir right">▶</span>
         </div>
+        <div id="analog-knob" class="analog-knob"></div>
       </div>
       <div class="touch-actions-group">
         <div class="touch-mini-row">
