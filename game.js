@@ -68,9 +68,17 @@
     pumpkin: { id: "pumpkin", name: "Labu Emas", icon: "🎃", cost: 100, sell: 295, days: 6, regrow: false, season: "autumn", color: "#fb923c" },
   };
 
+  const FISH_POOL = {
+    carp: { id: "carp", name: "Ikan Mas", icon: "🐟", sell: 48, season: null, color: "#60a5fa", rarity: "Biasa", speed: 1.05, zone: 0.28 },
+    catfish: { id: "catfish", name: "Ikan Lele", icon: "🐠", sell: 78, season: null, color: "#34d399", rarity: "Unik", speed: 1.35, zone: 0.22 },
+    bass: { id: "bass", name: "Ikan Nila", icon: "🐡", sell: 118, season: null, color: "#f59e0b", rarity: "Langka", speed: 1.65, zone: 0.18 },
+    koi: { id: "koi", name: "Koi Emas", icon: "🎏", sell: 245, season: null, color: "#fb7185", rarity: "Legendaris", speed: 1.95, zone: 0.14 },
+  };
+
   const ITEMS = {
     ...CROPS,
     egg: { id: "egg", name: "Telur Segar", icon: "🥚", sell: 55, season: null, color: "#fef3c7" },
+    ...FISH_POOL,
   };
 
   const HOTBAR_ITEMS = [
@@ -82,6 +90,7 @@
     { id: "seed-melon", label: "Melon", icon: "🍈", seed: "melon" },
     { id: "seed-yam", label: "Ubi", icon: "🍠", seed: "yam" },
     { id: "seed-pumpkin", label: "Labu", icon: "🎃", seed: "pumpkin" },
+    { id: "rod", label: "Pancing", icon: "🎣" },
   ];
 
   const WATER_CAPS = [12, 24, 40];
@@ -94,6 +103,7 @@
     { type: "harvest_any", title: "Petani Rajin", desc: "Panen 5 tanaman apa saja", target: 5, rewardGold: 90, rewardPts: 8 },
     { type: "sell_gold", title: "Hasil Pasar", desc: "Dapatkan 200G dari Shipping Bin", target: 200, rewardGold: 120, rewardPts: 10 },
     { type: "collect_egg", title: "Peternak Pemula", desc: "Ambil 3 Telur dari Kandang Ayam", target: 3, rewardGold: 140, rewardPts: 10 },
+    { type: "catch_fish", title: "Pemancing Andal", desc: "Tangkap 3 ikan di Kolam", target: 3, rewardGold: 150, rewardPts: 12 },
     { type: "harvest_crop", crop: "turnip", title: "Panen Wortel", desc: "Panen 4 Wortel segar", target: 4, rewardGold: 110, rewardPts: 8 },
     { type: "harvest_crop", crop: "strawberry", title: "Manisnya Stroberi", desc: "Panen 3 Stroberi", target: 3, rewardGold: 160, rewardPts: 12 },
     { type: "harvest_crop", crop: "corn", title: "Ladang Jagung", desc: "Panen 4 Jagung", target: 4, rewardGold: 170, rewardPts: 12 },
@@ -193,7 +203,7 @@
       stamina: MAX_STAMINA,
       water: WATER_CAPS[0],
       seeds: { turnip: 4, strawberry: 1, corn: 0, melon: 0, yam: 0, pumpkin: 0 },
-      basket: { turnip: 0, strawberry: 0, corn: 0, melon: 0, yam: 0, pumpkin: 0, egg: 0 },
+      basket: { turnip: 0, strawberry: 0, corn: 0, melon: 0, yam: 0, pumpkin: 0, egg: 0, carp: 0, catfish: 0, bass: 0, koi: 0 },
       upgrades: { hoe: 1, water: 1, basket: 1, farm: 0 },
       coop: { chickens: 0, feed: 2, fedCount: 0, eggs: 0 },
       npc: { points: 0, talkedToday: false, giftedToday: false },
@@ -593,12 +603,18 @@
       return;
     }
 
-    // 6. Kolam -> Isi Air
+    // 6. Kolam -> Mancing (jika pakai Pancing) atau Isi Air
     if (inRect(tx, ty, POND)) {
+      const currentTool = HOTBAR_ITEMS[activeToolIndex];
+      if (currentTool && currentTool.id === "rod") {
+        startFishing(wx, wy);
+        return;
+      }
       state.water = getWaterMax();
       AudioFX.water();
       spawnParticles(wx, wy, "#60d5fa", 12);
       spawnText(wx, wy - 10, "Air Penuh!", "#60d5fa");
+      showToast("Air penyiram penuh! Pilih 🎣 (tombol 9) di kolam untuk memancing.");
       saveState();
       updateHUD();
       return;
@@ -1374,7 +1390,27 @@
     ctx.lineTo(px + 114 - ripple, py + 92);
     ctx.stroke();
 
-    drawWorldLabel(px + pw / 2, py + ph - 10, "💧 ISI AIR");
+    // Bayangan ikan berenang di kolam
+    const fish1X = px + 36 + Math.sin(timeSec * 0.9) * 26;
+    const fish1Y = py + 56 + Math.cos(timeSec * 0.7) * 14;
+    const fish2X = px + 96 + Math.cos(timeSec * 0.75 + 1.5) * 24;
+    const fish2Y = py + 94 + Math.sin(timeSec * 0.85) * 12;
+    ctx.fillStyle = "rgba(12, 52, 92, 0.36)";
+    ctx.beginPath();
+    ctx.ellipse(fish1X, fish1Y, 9, 4, Math.cos(timeSec * 0.9) * 0.25, 0, Math.PI * 2);
+    ctx.ellipse(fish2X, fish2Y, 7, 3.2, -Math.sin(timeSec * 0.75) * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Kilau cahaya bulan di permukaan kolam saat malam
+    if (state.minutes >= 18 * 60) {
+      const moonA = Math.min(0.45, ((state.minutes - 18 * 60) / 90) * 0.45);
+      ctx.fillStyle = `rgba(220, 238, 255, ${moonA * (0.7 + 0.3 * Math.sin(timeSec * 2.4))})`;
+      ctx.beginPath();
+      ctx.ellipse(px + pw * 0.72, py + 32, 16, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    drawWorldLabel(px + pw / 2, py + ph - 10, "💧 AIR / 🎣 MANCING");
   }
 
   function drawFarmPlots(timeSec) {
@@ -1697,7 +1733,19 @@
     }
   }
 
-  function drawFXAndLighting() {
+  function drawWarmLamp(x, y, radius, intensity) {
+    if (intensity <= 0.01) return;
+    const grad = ctx.createRadialGradient(x, y, 2, x, y, radius);
+    grad.addColorStop(0, `rgba(255, 232, 145, ${0.58 * intensity})`);
+    grad.addColorStop(0.45, `rgba(255, 188, 82, ${0.26 * intensity})`);
+    grad.addColorStop(1, "rgba(255, 165, 50, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawFXAndLighting(timeSec = 0) {
     for (const p of particles) {
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
       ctx.fillStyle = p.color;
@@ -1726,15 +1774,90 @@
       }
     }
 
-    // Pencahayaan Siang -> Sore -> Malam
-    if (state.minutes >= 17 * 60) {
-      const t = Math.min(1, (state.minutes - 17 * 60) / (5 * 60));
-      if (state.minutes < 19.5 * 60) {
-        ctx.fillStyle = `rgba(255, 130, 50, ${t * 0.25})`;
-      } else {
-        ctx.fillStyle = `rgba(18, 28, 65, ${0.15 + t * 0.38})`;
-      }
+    // Transisi Pencahayaan Halus: Pagi -> Siang -> Sore (Golden Hour) -> Senja -> Malam
+    const mins = state.minutes;
+    if (state.weather === "rain" && mins < 18 * 60) {
+      ctx.fillStyle = "rgba(45, 78, 112, 0.13)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    if (mins < 8.5 * 60) {
+      // Pagi hangat (06:00 -> 08:30)
+      const t = 1 - Math.max(0, (mins - 6 * 60) / (2.5 * 60));
+      ctx.fillStyle = `rgba(255, 218, 140, ${t * 0.14})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else if (mins >= 15.5 * 60 && mins < 18.25 * 60) {
+      // Sore Golden Hour (15:30 -> 18:15)
+      const t = (mins - 15.5 * 60) / (2.75 * 60);
+      ctx.fillStyle = `rgba(255, 126, 44, ${t * 0.25})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else if (mins >= 18.25 * 60) {
+      // Senja -> Malam (18:15 -> 22:00)
+      const t = Math.min(1, (mins - 18.25 * 60) / (3.75 * 60));
+      const sunsetFade = Math.max(0, 1 - t * 2.2);
+      if (sunsetFade > 0) {
+        ctx.fillStyle = `rgba(255, 112, 52, ${sunsetFade * 0.22})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      ctx.fillStyle = `rgba(13, 22, 58, ${0.14 + t * 0.42})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // Lampu Bangunan & Lentera (mulai menyala 17:30)
+    if (mins >= 17.5 * 60) {
+      const lampPower = Math.min(1, (mins - 17.5 * 60) / 90);
+      const flicker = 0.93 + 0.07 * Math.sin(timeSec * 7.5);
+      const p = lampPower * flicker;
+
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+
+      // Jendela & lentera pintu Rumah
+      drawWarmLamp(HOUSE.x1 * TILE + 131, HOUSE.y1 * TILE + 86, 86, p);
+      drawWarmLamp(HOUSE.doorX * TILE + 24, HOUSE.doorY * TILE + 22, 68, p * 0.9);
+
+      // Lampu tenda Kios Pak Tani
+      drawWarmLamp((SHOP.x1 + 1.5) * TILE, SHOP.y1 * TILE + 54, 96, p * 0.95);
+
+      // Lampu Kandang Ayam
+      drawWarmLamp((COOP.x1 + 1.5) * TILE, COOP.y1 * TILE + 48, 76, p * 0.85);
+
+      // Lentera jalan dekat Shipping Bin & Papan Misi
+      drawWarmLamp((BIN.x + 1.45) * TILE, BIN.y * TILE + 20, 62, p * 0.72);
+
+      // Cahaya lentera lembut di sekitar pemain & teman co-op saat malam
+      drawWarmLamp(player.x, player.y - 12, 82, p * 0.65);
+      if (typeof mp !== "undefined" && mp.connected) {
+        for (const r of Object.values(mp.remotes)) {
+          drawWarmLamp(r.x, r.y - 12, 74, p * 0.58);
+        }
+      }
+
+      ctx.restore();
+
+      // Titik bohlam kecil di atap Kios & teras Rumah
+      ctx.fillStyle = `rgba(255, 240, 150, ${0.5 + 0.5 * lampPower})`;
+      ctx.beginPath();
+      ctx.arc(HOUSE.doorX * TILE + 44, HOUSE.doorY * TILE + 10, 3.5, 0, Math.PI * 2);
+      ctx.arc((SHOP.x1 + 1.5) * TILE, SHOP.y1 * TILE + 51, 4, 0, Math.PI * 2);
+      ctx.arc((COOP.x1 + 1.5) * TILE, COOP.y1 * TILE + 36, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Kunang-kunang (Fireflies) saat malam cerah
+    if (mins >= 18.25 * 60 && state.weather !== "rain") {
+      const ffAlpha = Math.min(1, (mins - 18.25 * 60) / 75);
+      ctx.save();
+      for (let i = 0; i < 14; i++) {
+        const fx = ((i * 173 + 90) % (canvas.width - 120)) + 60 + Math.sin(timeSec * (0.7 + (i % 4) * 0.25) + i * 2.1) * 26;
+        const fy = ((i * 119 + 140) % (canvas.height - 140)) + 80 + Math.cos(timeSec * (0.85 + (i % 3) * 0.22) + i * 1.7) * 18;
+        const pulse = 0.25 + 0.75 * Math.max(0, Math.sin(timeSec * (2.2 + (i % 3) * 0.7) + i * 1.3));
+        ctx.fillStyle = `rgba(218, 255, 120, ${ffAlpha * pulse * 0.85})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     ctx.font = "bold 14px sans-serif";
@@ -1756,7 +1879,7 @@
     drawBuildings(timeSec);
     drawTargetCursor();
     drawPlayer();
-    drawFXAndLighting();
+    drawFXAndLighting(timeSec);
   }
   // =========================
   // PATCH STORY: "RUTE TIMUR" (PAK DARMA & RAKA)
@@ -2612,6 +2735,268 @@
   });
 
   // =========================
+  // PATCH FISHING MINI-GAME (KOLAM)
+  // =========================
+  const fishing = {
+    active: false,
+    phase: "idle", // "idle" | "waiting" | "reeling"
+    waitTimer: 0,
+    cursor: 0.5,
+    dir: 1,
+    fish: null,
+    zoneStart: 0.35,
+    zoneWidth: 0.25,
+    bobberX: (POND.x1 + 1.5) * TILE,
+    bobberY: (POND.y1 + 1.5) * TILE,
+  };
+
+  const fishingBox = document.createElement("div");
+  fishingBox.id = "fishing-box";
+  fishingBox.className = "fishing-box hidden";
+  fishingBox.innerHTML = `
+    <div class="fishing-head">
+      <span id="fish-title">🎣 Melempar kail...</span>
+      <button id="btn-fish-cancel" class="icon-btn" title="Batal (Esc)">✕</button>
+    </div>
+    <div class="fish-track">
+      <div id="fish-zone" class="fish-zone hidden"></div>
+      <div id="fish-sweet" class="fish-sweet hidden"></div>
+      <div id="fish-cursor" class="fish-cursor hidden"></div>
+    </div>
+    <div class="fishing-actions">
+      <span id="fish-hint" class="fishing-hint">Tunggu ikan menggigit...</span>
+      <button id="btn-fish-pull" type="button" class="action-btn green">🎣 TARIK!</button>
+    </div>
+  `;
+  document.querySelector(".stage-wrap").appendChild(fishingBox);
+
+  const fishTitleEl = fishingBox.querySelector("#fish-title");
+  const fishZoneEl = fishingBox.querySelector("#fish-zone");
+  const fishSweetEl = fishingBox.querySelector("#fish-sweet");
+  const fishCursorEl = fishingBox.querySelector("#fish-cursor");
+  const fishHintEl = fishingBox.querySelector("#fish-hint");
+  const btnFishPull = fishingBox.querySelector("#btn-fish-pull");
+
+  function pickFish() {
+    const { isFestival } = getSeasonInfo();
+    const isNight = state.minutes >= 18 * 60;
+    const isRain = state.weather === "rain";
+    const r = Math.random();
+    const koiChance = isNight || isFestival ? 0.16 : 0.07;
+    const bassChance = 0.22;
+    const catfishChance = isRain ? 0.38 : 0.27;
+    if (r < koiChance) return FISH_POOL.koi;
+    if (r < koiChance + bassChance) return FISH_POOL.bass;
+    if (r < koiChance + bassChance + catfishChance) return FISH_POOL.catfish;
+    return FISH_POOL.carp;
+  }
+
+  function stopFishing() {
+    if (!fishing.active) return;
+    fishing.active = false;
+    fishing.phase = "idle";
+    fishingBox.classList.add("hidden");
+    if (activeModal === "fishing") activeModal = null;
+  }
+
+  function startFishing(wx, wy) {
+    if (fishing.active || isSleeping || activeModal) return;
+    if (getBasketTotal() >= getBasketMax()) {
+      AudioFX.error();
+      showToast("Keranjang penuh! Jual dulu di Shipping Bin sebelum memancing.");
+      return;
+    }
+    if (!useStamina(6)) return;
+
+    const minX = POND.x1 * TILE + 20;
+    const maxX = (POND.x2 + 1) * TILE - 20;
+    const minY = POND.y1 * TILE + 20;
+    const maxY = (POND.y2 + 1) * TILE - 20;
+    fishing.bobberX = Math.max(minX, Math.min(maxX, wx));
+    fishing.bobberY = Math.max(minY, Math.min(maxY, wy));
+
+    fishing.fish = pickFish();
+    fishing.zoneWidth = fishing.fish.zone;
+    fishing.zoneStart = 0.14 + Math.random() * (0.72 - fishing.zoneWidth);
+    fishing.cursor = 0.08;
+    fishing.dir = 1;
+    fishing.waitTimer = 0.85 + Math.random() * 1.45;
+    fishing.phase = "waiting";
+    fishing.active = true;
+    fishing.startedAt = performance.now();
+    activeModal = "fishing";
+    for (const k of Object.keys(keys)) keys[k] = false;
+
+    fishZoneEl.style.left = `${fishing.zoneStart * 100}%`;
+    fishZoneEl.style.width = `${fishing.zoneWidth * 100}%`;
+    const sweetW = fishing.zoneWidth * 0.28;
+    const sweetLeft = fishing.zoneStart + (fishing.zoneWidth - sweetW) / 2;
+    fishSweetEl.style.left = `${sweetLeft * 100}%`;
+    fishSweetEl.style.width = `${sweetW * 100}%`;
+
+    fishZoneEl.classList.add("hidden");
+    fishSweetEl.classList.add("hidden");
+    fishCursorEl.classList.add("hidden");
+    fishTitleEl.textContent = "🎣 Menunggu ikan menggigit...";
+    fishHintEl.textContent = "Jangan tarik dulu — tunggu tanda (!) di kolam";
+    btnFishPull.textContent = "⏳ Tunggu...";
+    fishingBox.classList.remove("hidden");
+
+    AudioFX.water();
+    spawnParticles(fishing.bobberX, fishing.bobberY, "#60d5fa", 10);
+    updateHUD();
+  }
+
+  function pullFishing() {
+    if (!fishing.active) return;
+    if (performance.now() - (fishing.startedAt || 0) < 180) return;
+    if (fishing.phase === "waiting") {
+      AudioFX.error();
+      spawnParticles(fishing.bobberX, fishing.bobberY, "#93c5fd", 8);
+      spawnText(fishing.bobberX, fishing.bobberY - 12, "Terlalu cepat!", "#fca5a5");
+      showToast("Terlalu cepat! Tunggu sampai ikan menggigit dulu.");
+      stopFishing();
+      return;
+    }
+
+    const fish = fishing.fish;
+    const inZone = fishing.cursor >= fishing.zoneStart && fishing.cursor <= fishing.zoneStart + fishing.zoneWidth;
+    if (inZone) {
+      const center = fishing.zoneStart + fishing.zoneWidth / 2;
+      const isPerfect = Math.abs(fishing.cursor - center) <= fishing.zoneWidth * 0.16;
+      state.basket[fish.id] = (state.basket[fish.id] || 0) + 1;
+      updateQuests("catch_fish", 1);
+      if (isPerfect) state.gold += 25;
+
+      AudioFX.harvest();
+      spawnParticles(fishing.bobberX, fishing.bobberY, fish.color, 18);
+      spawnText(
+        fishing.bobberX,
+        fishing.bobberY - 14,
+        isPerfect ? `✨ ${fish.icon} ${fish.name} (+25G)` : `+1 ${fish.icon} ${fish.name}`,
+        isPerfect ? "#ffd866" : "#a7f3d0"
+      );
+      showToast(
+        isPerfect
+          ? `✨ Tangkapan Sempurna! Dapat ${fish.icon} ${fish.name} (${fish.rarity}) + bonus 25G!`
+          : `Mantap! Dapat ${fish.icon} ${fish.name} (${fish.rarity} • ${getItemSellPrice(fish.id)}G di Shipping Bin)!`
+      );
+      saveState();
+      updateHUD();
+    } else {
+      AudioFX.error();
+      spawnParticles(fishing.bobberX, fishing.bobberY, "#93c5fd", 10);
+      spawnText(fishing.bobberX, fishing.bobberY - 12, "Lepas!", "#fca5a5");
+      showToast("Ikannya lepas! Tarik pas garis putih masuk zona hijau.");
+    }
+    stopFishing();
+  }
+
+  btnFishPull.addEventListener("click", pullFishing);
+  fishingBox.querySelector("#btn-fish-cancel").addEventListener("click", stopFishing);
+
+  const touchActionBtnEl = document.getElementById("btn-touch-action");
+  if (touchActionBtnEl) {
+    touchActionBtnEl.addEventListener("click", () => {
+      if (fishing.active) pullFishing();
+    });
+  }
+
+  window.addEventListener("keydown", (e) => {
+    if (!fishing.active) return;
+    const activeEl = document.activeElement;
+    if (activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA")) return;
+    if (["Space", "Enter", "KeyE"].includes(e.code)) {
+      e.preventDefault();
+      pullFishing();
+    } else if (e.code === "Escape") {
+      e.preventDefault();
+      stopFishing();
+    }
+  });
+
+  const _fishOrigCloseModals = closeModals;
+  closeModals = function () {
+    stopFishing();
+    _fishOrigCloseModals();
+  };
+
+  const _fishOrigUpdate = update;
+  update = function (dt) {
+    _fishOrigUpdate(dt);
+    if (!fishing.active) return;
+
+    if (fishing.phase === "waiting") {
+      fishing.waitTimer -= dt;
+      if (fishing.waitTimer <= 0) {
+        fishing.phase = "reeling";
+        fishZoneEl.classList.remove("hidden");
+        fishSweetEl.classList.remove("hidden");
+        fishCursorEl.classList.remove("hidden");
+        fishTitleEl.textContent = `🐟 IKAN MENGGIGIT! (${fishing.fish.rarity})`;
+        fishHintEl.textContent = "Tekan Spasi / Klik TARIK di zona hijau!";
+        btnFishPull.textContent = "🎣 TARIK!";
+        AudioFX.egg();
+        spawnParticles(fishing.bobberX, fishing.bobberY, "#fff", 12);
+        spawnText(fishing.bobberX, fishing.bobberY - 18, "❗ GIGIT!", "#ffd866");
+      }
+    } else if (fishing.phase === "reeling") {
+      fishing.cursor += fishing.dir * fishing.fish.speed * dt;
+      if (fishing.cursor >= 0.98) {
+        fishing.cursor = 0.98;
+        fishing.dir = -1;
+      } else if (fishing.cursor <= 0.02) {
+        fishing.cursor = 0.02;
+        fishing.dir = 1;
+      }
+      fishCursorEl.style.left = `${fishing.cursor * 100}%`;
+    }
+  };
+
+  const _fishOrigDrawPlayer = drawPlayer;
+  drawPlayer = function () {
+    _fishOrigDrawPlayer();
+    if (!fishing.active) return;
+
+    const nowSec = performance.now() / 1000;
+    const bobOffset = fishing.phase === "reeling" ? Math.sin(nowSec * 22) * 3.5 : Math.sin(nowSec * 4) * 1.8;
+    const bx = fishing.bobberX;
+    const by = fishing.bobberY + bobOffset;
+
+    ctx.save();
+    // Tali pancing melengkung dari tangan pemain ke pelampung
+    ctx.strokeStyle = "rgba(245, 248, 255, 0.85)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(player.x + 8, player.y - 14);
+    ctx.quadraticCurveTo((player.x + bx) / 2, Math.min(player.y, by) - 28, bx, by);
+    ctx.stroke();
+
+    // Riak air di sekitar pelampung
+    const ringR = 7 + ((nowSec * 18) % 10);
+    ctx.strokeStyle = `rgba(255, 255, 255, ${Math.max(0, 0.65 - (ringR - 7) / 14)})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(bx, by + 3, ringR, ringR * 0.48, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Pelampung merah-putih
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath();
+    ctx.arc(bx, by - 2, 4.5, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(bx, by - 2, 4.5, 0, Math.PI);
+    ctx.fill();
+
+    if (fishing.phase === "reeling") {
+      drawWorldLabel(bx, by - 16, "❗ TARIK!", "rgba(185, 28, 28, 0.92)");
+    }
+    ctx.restore();
+  };
+
+  // =========================
   // PATCH MULTIPLAYER: FIREBASE REALTIME CO-OP
   // =========================
   const FIREBASE_CONFIG = {
@@ -2640,6 +3025,11 @@
     joinedAt: 0,
     chatOpen: false,
     chatBubbles: {},
+    emotes: {},
+    emoteTsSeen: {},
+    mySleepVote: false,
+    sleepExecuting: false,
+    rosterExpanded: true,
   };
 
   // Tambah tombol 🌐 & 💬 di HUD, Modal Multiplayer, serta Panel Chat Realtime
@@ -2705,6 +3095,39 @@
   `;
   stageWrapEl.appendChild(chatPanel);
 
+  // Daftar Pemain Online + Bar Emote Cepat (tampil saat masuk Room Co-op)
+  const coopHudEl = document.createElement("div");
+  coopHudEl.id = "coop-hud";
+  coopHudEl.className = "coop-hud hidden";
+  coopHudEl.innerHTML = `
+    <div class="coop-roster">
+      <div id="coop-roster-head" class="coop-roster-head" title="Klik untuk sembunyikan/tampilkan daftar">
+        <span id="coop-roster-title">🟢 Online (1)</span>
+        <span id="coop-roster-arrow">▾</span>
+      </div>
+      <div id="coop-players" class="coop-players"></div>
+    </div>
+    <div class="coop-emotes" title="Kirim Emote Cepat">
+      <button type="button" class="emote-btn" data-emote="👋">👋</button>
+      <button type="button" class="emote-btn" data-emote="❤️">❤️</button>
+      <button type="button" class="emote-btn" data-emote="🌾">🌾</button>
+      <button type="button" class="emote-btn" data-emote="😂">😂</button>
+      <button type="button" class="emote-btn" data-emote="🎉">🎉</button>
+    </div>
+  `;
+  stageWrapEl.appendChild(coopHudEl);
+
+  // Banner Vote Tidur Bareng
+  const sleepBannerEl = document.createElement("div");
+  sleepBannerEl.id = "sleep-banner";
+  sleepBannerEl.className = "sleep-banner hidden";
+  sleepBannerEl.innerHTML = `
+    <span id="sleep-banner-text">🛏️ Tidur bareng: 1/2 siap</span>
+    <button id="btn-sleep-agree" type="button" class="action-btn green">🛏️ Siap Tidur</button>
+    <button id="btn-sleep-cancel" type="button" class="action-btn danger hidden">Batal</button>
+  `;
+  stageWrapEl.appendChild(sleepBannerEl);
+
   const mpStatus = mpModal.querySelector("#mp-status");
   const mpNameInput = mpModal.querySelector("#mp-name");
   const mpRoomInput = mpModal.querySelector("#mp-room");
@@ -2717,6 +3140,108 @@
   const chatForm = chatPanel.querySelector("#chat-form");
   const chatInput = chatPanel.querySelector("#chat-input");
   const chatSendBtn = chatPanel.querySelector("#chat-send");
+
+  const coopRosterHead = coopHudEl.querySelector("#coop-roster-head");
+  const coopRosterTitle = coopHudEl.querySelector("#coop-roster-title");
+  const coopRosterArrow = coopHudEl.querySelector("#coop-roster-arrow");
+  const coopPlayersEl = coopHudEl.querySelector("#coop-players");
+
+  const sleepBannerText = sleepBannerEl.querySelector("#sleep-banner-text");
+  const btnSleepAgree = sleepBannerEl.querySelector("#btn-sleep-agree");
+  const btnSleepCancel = sleepBannerEl.querySelector("#btn-sleep-cancel");
+
+  coopRosterHead.addEventListener("click", () => {
+    mp.rosterExpanded = !mp.rosterExpanded;
+    coopPlayersEl.classList.toggle("hidden", !mp.rosterExpanded);
+    coopRosterArrow.textContent = mp.rosterExpanded ? "▾" : "▸";
+  });
+
+  function sendEmote(icon) {
+    mp.emotes[mp.myId] = { icon, expiresAt: performance.now() + 2800 };
+    AudioFX.plant();
+    if (mp.connected && mp.myRef) {
+      mp.myRef.update({ emote: { icon, ts: Date.now() } });
+    }
+  }
+
+  coopHudEl.querySelectorAll(".emote-btn").forEach((btn) => {
+    btn.addEventListener("click", () => sendEmote(btn.dataset.emote));
+  });
+
+  function setMySleepVote(flag) {
+    if (!mp.connected || !mp.myRef) return;
+    mp.mySleepVote = !!flag;
+    mp.myRef.update({ sleepVote: mp.mySleepVote });
+    if (mp.mySleepVote) {
+      showToast("🛏️ Siap tidur! Menunggu teman lainnya ikut tidur...");
+    } else {
+      showToast("Vote tidur dibatalkan.");
+    }
+  }
+
+  btnSleepAgree.addEventListener("click", () => setMySleepVote(true));
+  btnSleepCancel.addEventListener("click", () => setMySleepVote(false));
+
+  function renderCoopRoster(allPlayers) {
+    const entries = Object.entries(allPlayers || {}).filter(([, d]) => !!d);
+    const total = Math.max(1, entries.length);
+    coopRosterTitle.textContent = `🟢 ${mp.roomCode} (${total} online)`;
+    coopPlayersEl.innerHTML = "";
+
+    entries.sort(([idA], [idB]) => (idA === mp.myId ? -1 : idB === mp.myId ? 1 : idA.localeCompare(idB)));
+    for (const [id, data] of entries) {
+      const chip = document.createElement("div");
+      chip.className = "coop-player-chip";
+
+      const dot = document.createElement("span");
+      dot.className = "coop-color-dot";
+      dot.style.background = data.color || "#2a9d8f";
+
+      const label = document.createElement("span");
+      const nameStr = id === mp.myId ? `${data.name || mp.myName} (Kamu)` : (data.name || "Teman");
+      label.textContent = data.sleepVote ? `${nameStr} 💤` : nameStr;
+
+      chip.append(dot, label);
+      coopPlayersEl.appendChild(chip);
+    }
+  }
+
+  function updateSleepVoteState(allPlayers) {
+    const entries = Object.entries(allPlayers || {}).filter(([, d]) => !!d);
+    const total = entries.length;
+    const votes = entries.filter(([, d]) => !!d.sleepVote).length;
+    const myEntry = allPlayers ? allPlayers[mp.myId] : null;
+    mp.mySleepVote = !!(myEntry && myEntry.sleepVote);
+
+    if (total >= 2 && votes > 0 && votes < total) {
+      sleepBannerText.textContent = `🛏️ Tidur bareng: ${votes}/${total} siap`;
+      btnSleepAgree.classList.toggle("hidden", mp.mySleepVote);
+      btnSleepCancel.classList.toggle("hidden", !mp.mySleepVote);
+      sleepBannerEl.classList.remove("hidden");
+    } else {
+      sleepBannerEl.classList.add("hidden");
+    }
+
+    if (total >= 2 && votes === total && !mp.sleepExecuting && !isSleeping) {
+      mp.sleepExecuting = true;
+      const sortedIds = entries.map(([id]) => id).sort();
+      const isLeader = sortedIds[0] === mp.myId;
+      if (isLeader) {
+        _fbOrigSleep("Semua pemain tidur bareng!");
+        const resetVotes = {};
+        for (const id of sortedIds) {
+          resetVotes[`${id}/sleepVote`] = false;
+        }
+        mp.roomRef.child("players").update(resetVotes);
+        mp.roomRef.child("farm").set(state.farm);
+        mp.roomRef.child("meta").set({ day: state.day, weather: state.weather });
+        mp.mySleepVote = false;
+        setTimeout(() => {
+          mp.sleepExecuting = false;
+        }, 1800);
+      }
+    }
+  }
 
   function clearMovementKeys() {
     for (const k of Object.keys(keys)) keys[k] = false;
@@ -2909,10 +3434,16 @@
     mp.roomCode = "";
     mp.remotes = {};
     mp.chatBubbles = {};
+    mp.emotes = {};
+    mp.emoteTsSeen = {};
+    mp.mySleepVote = false;
+    mp.sleepExecuting = false;
     btnMp.textContent = "🌐";
     mpStatus.textContent = "Status: Mode Solo (Offline)";
     btnMpLeave.classList.add("hidden");
     chatDot.classList.add("hidden");
+    coopHudEl.classList.add("hidden");
+    sleepBannerEl.classList.add("hidden");
     renderChatOfflineState();
     showToast("Keluar dari room. Kembali ke Mode Solo.");
   }
@@ -2931,6 +3462,10 @@
     mp.roomCode = code;
     mp.joinedAt = Date.now();
     mp.chatBubbles = {};
+    mp.emotes = {};
+    mp.emoteTsSeen = {};
+    mp.mySleepVote = false;
+    mp.sleepExecuting = false;
     localStorage.setItem("hv_mp_name", name);
 
     mp.roomRef = fbDb.ref("rooms/" + code);
@@ -2952,10 +3487,11 @@
         y: Math.round(player.y),
         facing: player.facing,
         moving: false,
+        sleepVote: false,
       });
       mp.myRef.onDisconnect().remove();
 
-      // Sinkronkan pemain lain
+      // Sinkronkan pemain lain, daftar online, emote cepat, & vote tidur
       mp.roomRef.child("players").on("value", (snap) => {
         const all = snap.val() || {};
         const next = {};
@@ -2971,10 +3507,21 @@
             ty: data.y,
             facing: data.facing || "down",
             moving: !!data.moving,
+            sleepVote: !!data.sleepVote,
             walkTimer: prev ? prev.walkTimer : 0,
           };
+
+          if (data.emote && data.emote.icon && data.emote.ts) {
+            const seenTs = mp.emoteTsSeen[id] || 0;
+            if (data.emote.ts > seenTs && data.emote.ts >= mp.joinedAt - 1500) {
+              mp.emoteTsSeen[id] = data.emote.ts;
+              mp.emotes[id] = { icon: data.emote.icon, expiresAt: performance.now() + 2800 };
+            }
+          }
         }
         mp.remotes = next;
+        renderCoopRoster(all);
+        updateSleepVoteState(all);
       });
 
       // Sinkronkan lahan kebun realtime
@@ -2993,7 +3540,7 @@
         }
       });
 
-      // Sinkronkan hari & cuaca saat salah satu pemain tidur
+      // Sinkronkan hari & cuaca saat tidur bareng / ganti hari
       mp.roomRef.child("meta").on("value", (snap) => {
         const meta = snap.val();
         if (!meta) return;
@@ -3002,7 +3549,25 @@
           state.weather = meta.weather || "sunny";
           state.minutes = 360;
           state.stamina = MAX_STAMINA;
+          state.npc.talkedToday = false;
+          state.npc.giftedToday = false;
+          mp.mySleepVote = false;
+          mp.sleepExecuting = false;
+          sleepBannerEl.classList.add("hidden");
+
+          const { season, dayInSeason, isFestival } = getSeasonInfo();
+          fadeTitle.textContent = `${season.icon} ${season.name} — Hari ${dayInSeason}/7`;
+          fadeSub.textContent = isFestival
+            ? `🎉 Selamat ${season.festivalName}! Semua hasil panen dijual +50% hari ini.`
+            : state.weather === "rain"
+            ? "🌧️ Hari ini hujan! Semua lahan otomatis tersiram."
+            : "☀️ Selamat pagi! Hari baru dimulai bareng teman room.";
+          fadeOverlay.classList.remove("hidden");
+          setTimeout(() => fadeOverlay.classList.add("hidden"), 1500);
+
+          saveState();
           updateHUD();
+          renderHotbar();
           showToast(`☀️ Hari berganti ke Hari ${state.day} (Sinkron Room)`);
         }
       });
@@ -3045,9 +3610,10 @@
       btnMp.textContent = "🟢";
       mpStatus.textContent = `Terhubung di Room: ${code} (Bagikan kode ini ke teman)`;
       btnMpLeave.classList.remove("hidden");
+      coopHudEl.classList.remove("hidden");
       closeModals();
       AudioFX.upgrade();
-      showToast(`Masuk Room ${code}! Tekan 💬 atau T untuk chat bareng teman.`);
+      showToast(`Masuk Room ${code}! Tekan 💬 atau T untuk chat & pakai emote cepat.`);
     } catch (err) {
       AudioFX.error();
       showToast("Gagal terhubung ke Firebase. Cek config & Test Mode.");
@@ -3091,11 +3657,25 @@
     }
   };
 
-  // Sinkronkan ganti hari & pertumbuhan tanaman saat tidur
+  // Sinkronkan ganti hari & Vote Tidur Bareng saat Co-op
   const _fbOrigSleep = startSleep;
   startSleep = function (reason) {
+    const isAutoNight = typeof reason === "string" && reason.includes("22:00");
+    const remoteCount = Object.keys(mp.remotes).length;
+
+    if (mp.connected && mp.roomRef && !isAutoNight && remoteCount > 0) {
+      if (!mp.mySleepVote) {
+        setMySleepVote(true);
+      } else {
+        showToast("Kamu sudah siap tidur! Menunggu teman lainnya...");
+      }
+      return;
+    }
+
     _fbOrigSleep(reason);
     if (mp.connected && mp.roomRef) {
+      mp.mySleepVote = false;
+      if (mp.myRef) mp.myRef.update({ sleepVote: false });
       mp.roomRef.child("farm").set(state.farm);
       mp.roomRef.child("meta").set({ day: state.day, weather: state.weather });
     }
@@ -3162,7 +3742,30 @@
     ctx.restore();
   }
 
-  // Gambar karakter teman & balon chat di Canvas
+  function drawEmoteBadge(cx, cy, icon, remainingMs) {
+    const t = Math.max(0, Math.min(1, remainingMs / 2800));
+    const floatY = (1 - t) * 14 + Math.sin(performance.now() / 130) * 3;
+    const alpha = t < 0.2 ? t / 0.2 : 1;
+    const y = Math.max(24, cy - floatY);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = "rgba(24, 33, 25, 0.88)";
+    ctx.strokeStyle = "#ffd866";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, y, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "18px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(icon, cx, y + 1);
+    ctx.restore();
+  }
+
+  // Gambar karakter teman, balon chat, & emote di Canvas
   const _fbOrigDrawPlayer = drawPlayer;
   drawPlayer = function () {
     const now = performance.now();
@@ -3187,27 +3790,50 @@
       ctx.fillRect(r.x - 13, r.y - 29 - bob, 26, 4);
       ctx.fillRect(r.x - 8, r.y - 35 - bob, 16, 7);
 
-      drawWorldLabel(r.x, r.y - 40 - bob, r.name, "rgba(26, 74, 62, 0.9)");
+      const nameText = r.sleepVote ? `${r.name} 💤` : r.name;
+      drawWorldLabel(r.x, r.y - 40 - bob, nameText, "rgba(26, 74, 62, 0.9)");
 
+      let hasBubble = false;
       const bubble = mp.chatBubbles[id];
       if (bubble) {
         if (now < bubble.expiresAt) {
           drawSpeechBubble(r.x, r.y - 56 - bob, bubble.text);
+          hasBubble = true;
         } else {
           delete mp.chatBubbles[id];
+        }
+      }
+
+      const em = mp.emotes[id];
+      if (em) {
+        if (now < em.expiresAt) {
+          drawEmoteBadge(r.x, r.y - (hasBubble ? 92 : 66) - bob, em.icon, em.expiresAt - now);
+        } else {
+          delete mp.emotes[id];
         }
       }
     }
 
     _fbOrigDrawPlayer();
 
+    const myBob = player.moving ? Math.abs(Math.sin(player.walkTimer)) * 4 : 0;
+    let myHasBubble = false;
     const myBubble = mp.chatBubbles[mp.myId];
     if (myBubble) {
       if (now < myBubble.expiresAt) {
-        const myBob = player.moving ? Math.abs(Math.sin(player.walkTimer)) * 4 : 0;
         drawSpeechBubble(player.x, player.y - 46 - myBob, myBubble.text);
+        myHasBubble = true;
       } else {
         delete mp.chatBubbles[mp.myId];
+      }
+    }
+
+    const myEmote = mp.emotes[mp.myId];
+    if (myEmote) {
+      if (now < myEmote.expiresAt) {
+        drawEmoteBadge(player.x, player.y - (myHasBubble ? 82 : 56) - myBob, myEmote.icon, myEmote.expiresAt - now);
+      } else {
+        delete mp.emotes[mp.myId];
       }
     }
   };

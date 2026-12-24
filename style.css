@@ -704,4 +704,203 @@ kbd {
   }
 }
 
+/* Fishing Mini-Game Overlay */
+.fishing-box {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: 340px;
+  max-width: calc(100% - 24px);
+  background: rgba(20, 30, 24, 0.95);
+  border: 2px solid #60d5fa;
+  border-radius: 12px;
+  padding: 10px 12px;
+  z-index: 22;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fishing-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #a5e8ff;
+}
+
+.fish-track {
+  position: relative;
+  height: 24px;
+  border-radius: 99px;
+  background: #101920;
+  border: 1.5px solid #3c5f73;
+  overflow: hidden;
+}
+
+.fish-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, rgba(56, 189, 120, 0.45), rgba(105, 201, 123, 0.85), rgba(56, 189, 120, 0.45));
+  border-left: 2px solid #86efac;
+  border-right: 2px solid #86efac;
+}
+
+.fish-sweet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(255, 216, 102, 0.72);
+}
+
+.fish-cursor {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 8px;
+  margin-left: -4px;
+  border-radius: 99px;
+  background: #fff;
+  box-shadow: 0 0 8px #fff, 0 0 14px #60d5fa;
+}
+
+.fishing-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.fishing-hint {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Co-op Online Roster & Emote Bar */
+.coop-hud {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  z-index: 16;
+  max-width: 240px;
+}
+
+.coop-roster {
+  background: rgba(24, 33, 25, 0.9);
+  border: 1.5px solid var(--border);
+  border-radius: 9px;
+  padding: 6px 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  width: 100%;
+  backdrop-filter: blur(3px);
+}
+
+.coop-roster-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #9ff0ae;
+  cursor: pointer;
+}
+
+.coop-players {
+  margin-top: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.coop-player-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text);
+  background: rgba(18, 24, 19, 0.72);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+.coop-color-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+}
+
+.coop-emotes {
+  display: flex;
+  gap: 4px;
+  background: rgba(24, 33, 25, 0.9);
+  border: 1.5px solid var(--border);
+  border-radius: 99px;
+  padding: 3px 6px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+.emote-btn {
+  background: transparent;
+  border: none;
+  font-size: 15px;
+  line-height: 1;
+  padding: 3px 4px;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.emote-btn:hover {
+  transform: scale(1.22);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Sleep Vote Banner */
+.sleep-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(22, 29, 52, 0.94);
+  border: 2px solid #ffd866;
+  border-radius: 10px;
+  padding: 7px 11px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  z-index: 19;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+  max-width: calc(100% - 20px);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff3c4;
+}
+
+@media (max-width: 760px) {
+  .coop-hud {
+    top: 6px;
+    right: 6px;
+    max-width: 190px;
+  }
+  .fishing-box {
+    bottom: 10px;
+    padding: 8px 10px;
+  }
+}
+
+
 
