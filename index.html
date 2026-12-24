@@ -2,49 +2,81 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Harvest RPG Simpel</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Harvest Valley — Indie Farming RPG</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="game-container">
+  <div class="app">
     <header class="hud">
-      <div>Hari: <span id="day">1</span></div>
-      <div>Gold: <span id="gold">100</span>G</div>
-      <div>Stamina: <span id="stamina">100</span>/100</div>
-      <div class="hud-actions">
-        <button id="btn-sleep">Tidur (Besok)</button>
-        <button id="btn-reset" class="danger">Reset Save</button>
+      <div class="hud-left">
+        <span class="badge day">Hari <strong id="ui-day">1</strong></span>
+        <span class="badge time" id="ui-time">06:00</span>
+        <span class="badge weather" id="ui-weather">☀️ Cerah</span>
+      </div>
+      <div class="hud-center">
+        <div class="bar-wrap" title="Stamina">
+          <span>⚡</span>
+          <div class="bar"><div id="ui-stamina-bar" class="bar-fill stamina"></div></div>
+          <small id="ui-stamina-text">100</small>
+        </div>
+        <div class="bar-wrap" title="Air Penyiram">
+          <span>💧</span>
+          <div class="bar"><div id="ui-water-bar" class="bar-fill water"></div></div>
+          <small id="ui-water-text">12/12</small>
+        </div>
+      </div>
+      <div class="hud-right">
+        <span class="badge gold">💰 <strong id="ui-gold">150</strong>G</span>
+        <span class="badge basket" title="Jual di Shipping Bin dekat rumah">🧺 <strong id="ui-basket">0</strong></span>
+        <button id="btn-mute" class="icon-btn" title="Suara">🔊</button>
+        <button id="btn-reset" class="icon-btn danger" title="Reset Save">↺</button>
       </div>
     </header>
 
-    <main class="main-area">
-      <div id="grid" class="grid"></div>
-      <div id="npc-box" class="npc-box">
-        <strong>Pak Tani (NPC):</strong>
-        <p id="npc-text">Selamat datang! Cangkul tanah, tanam bibit, siram setiap hari, lalu panen.</p>
+    <main class="stage-wrap">
+      <canvas id="game-canvas" width="768" height="576"></canvas>
+
+      <div id="fade-overlay" class="fade-overlay hidden">
+        <div id="fade-title">Hari ke-2</div>
+        <div id="fade-sub">☀️ Pagi yang cerah!</div>
+      </div>
+
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- Modal Toko Bibit -->
+      <div id="shop-modal" class="modal hidden">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h3>🏪 Kios Bibit Pak Tani</h3>
+            <button id="btn-close-shop" class="icon-btn">✕</button>
+          </div>
+          <p class="shop-npc">"Pilih bibit terbaik untuk musim ini! Stroberi bisa dipanen berkali-kali."</p>
+          <div id="shop-list" class="shop-list"></div>
+        </div>
       </div>
     </main>
 
-    <section class="toolbar">
-      <div class="group">
-        <span class="label">Alat:</span>
-        <button class="tool active" data-tool="hoe">Cangkul</button>
-        <button class="tool" data-tool="water">Siram</button>
-        <button class="tool" data-tool="harvest">Panen</button>
+    <footer class="bottom-bar">
+      <div id="hotbar" class="hotbar"></div>
+      <div class="controls-hint">
+        <span><kbd>WASD</kbd>/<kbd>Panah</kbd> Jalan</span>
+        <span><kbd>Spasi</kbd>/<kbd>Klik</kbd> Aksi</span>
+        <span><kbd>1-6</kbd> Alat</span>
       </div>
-      <div class="group">
-        <span class="label">Bibit (Klik langsung tanam &amp; beli):</span>
-        <button class="tool" data-tool="seed-turnip">Lobak (10G / 2hr)</button>
-        <button class="tool" data-tool="seed-corn">Jagung (25G / 4hr)</button>
-        <button class="tool" data-tool="seed-strawberry">Stroberi (50G / 6hr)</button>
-      </div>
-    </section>
+    </footer>
 
-    <div class="seed-stock">
-      Stok Bibit — Lobak: <span id="stock-turnip">3</span> |
-      Jagung: <span id="stock-corn">1</span> |
-      Stroberi: <span id="stock-strawberry">0</span>
+    <!-- Kontrol Sentuh (Mobile) -->
+    <div class="touch-controls">
+      <div class="dpad">
+        <button data-dir="up">▲</button>
+        <div class="dpad-mid">
+          <button data-dir="left">◀</button>
+          <button data-dir="down">▼</button>
+          <button data-dir="right">▶</button>
+        </div>
+      </div>
+      <button id="btn-touch-action" class="touch-action">AKSI</button>
     </div>
   </div>
 
