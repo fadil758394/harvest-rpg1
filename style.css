@@ -498,3 +498,37 @@ kbd {
   .touch-controls { display: flex; }
   .slot { width: 45px; height: 46px; }
 }
+/* Kotak Dialog RPG */
+.dialogue-box {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  background: rgba(24, 33, 25, 0.96);
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  padding: 12px 14px;
+  z-index: 26;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+
+.dlg-speaker {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffd866;
+  margin-bottom: 4px;
+}
+
+.dlg-text {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--text);
+  margin-bottom: 10px;
+}
+
+.dlg-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
