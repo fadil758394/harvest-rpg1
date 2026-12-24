@@ -432,7 +432,7 @@ canvas {
 .slot-label { font-size: 9.5px; margin-top: 2px; color: var(--muted); }
 .slot-qty {
   position: absolute;
-  bottom: 2px;
+  top: 2px;
   right: 4px;
   font-size: 10px;
   font-weight: 800;
@@ -1158,6 +1158,170 @@ kbd {
     max-width: 195px;
   }
 }
+
+/* =========================================================
+   COZY WARM WOODEN RPG THEME OVERHAUL (STARDEW / HARVEST)
+   ========================================================= */
+:root {
+  --bg: #1c130d;
+  --panel: #4c301d;
+  --panel-dark: #2f1d11;
+  --border: #96643c;
+  --accent: #f2be54;
+  --green: #69c97b;
+  --danger: #d9534f;
+  --text: #fff7e6;
+  --muted: #dbc5a6;
+}
+
+body {
+  background: radial-gradient(circle at top, #3c281a 0%, #24170f 55%, #160e09 100%);
+  font-family: "Nunito", "Segoe UI", system-ui, sans-serif;
+}
+
+h1, h2, h3, .badge, .action-btn, .tab, .dlg-speaker, .rush-head, .zone-pill, .contest-top, .coop-roster-head {
+  font-family: "Fredoka", "Nunito", system-ui, sans-serif;
+}
+
+.hud,
+.bottom-bar {
+  background: linear-gradient(180deg, #5d3b24 0%, #462b19 100%);
+  border: 2.5px solid #9d6a40;
+  box-shadow: 0 0 0 2px #24140a, 0 8px 22px rgba(0, 0, 0, 0.5), inset 0 1.5px 0 rgba(255, 226, 174, 0.3);
+}
+
+.stage-wrap {
+  border: 4px solid #98643a;
+  box-shadow: 0 0 0 2px #24140a, 0 14px 36px rgba(0, 0, 0, 0.62);
+}
+
+.badge {
+  background: linear-gradient(180deg, #352114 0%, #27170d 100%);
+  border: 1.5px solid #7d5231;
+  color: #fff5df;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.badge.gold {
+  background: linear-gradient(180deg, #4b3514 0%, #34230c 100%);
+  border-color: #d49e39;
+  color: #ffe27a;
+}
+
+.bar {
+  background: #1d1109;
+  border: 1.5px solid #7d5231;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.icon-btn {
+  background: linear-gradient(180deg, #6b452a 0%, #4c2f1b 100%);
+  border: 1.5px solid #a87549;
+  color: #fff7e6;
+  box-shadow: 0 2px 0 #26150b, inset 0 1px 0 rgba(255, 232, 190, 0.28);
+  transition: transform 0.08s ease, filter 0.1s ease;
+}
+
+.icon-btn:hover {
+  background: linear-gradient(180deg, #7c5132 0%, #5b3922 100%);
+  transform: translateY(-1px);
+}
+
+.icon-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #26150b;
+}
+
+.slot {
+  background: linear-gradient(180deg, #3b2416 0%, #2a190e 100%);
+  border: 2px solid #805331;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 2px 0 #1f1108;
+}
+
+.slot:hover {
+  border-color: #c99153;
+}
+
+.slot.active {
+  background: linear-gradient(180deg, #6e4727 0%, #4f3119 100%);
+  border-color: #ffd866;
+  box-shadow: 0 0 0 2px rgba(255, 216, 102, 0.35), 0 0 12px rgba(255, 200, 80, 0.35);
+}
+
+.modal-card {
+  background: linear-gradient(180deg, #573721 0%, #402616 100%);
+  border: 3px solid #d49e46;
+  box-shadow: 0 0 0 2px #24140a, 0 16px 38px rgba(0, 0, 0, 0.68), inset 0 1.5px 0 rgba(255, 232, 185, 0.25);
+}
+
+.list-row,
+.npc-card,
+.resource-bar-modal {
+  background: linear-gradient(180deg, #342013 0%, #29180e 100%);
+  border: 1.5px solid #7d5231;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 174, 0.08);
+}
+
+.tab {
+  background: linear-gradient(180deg, #3b2416 0%, #2c1a0f 100%);
+  border: 1.5px solid #7c5130;
+  color: #dbc5a6;
+}
+
+.tab.active {
+  background: linear-gradient(180deg, #754b2a 0%, #58361c 100%);
+  border-color: #ffd866;
+  color: #ffe484;
+}
+
+.action-btn {
+  box-shadow: 0 2px 0 rgba(28, 15, 7, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: transform 0.08s ease, filter 0.1s ease;
+}
+
+.action-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.dialogue-box,
+.chat-panel,
+.rush-card,
+.coop-roster,
+.coop-emotes,
+.ore-strip,
+.toast {
+  background: rgba(46, 28, 17, 0.94);
+  border-color: #a87549;
+  box-shadow: 0 0 0 1.5px rgba(26, 14, 7, 0.9), 0 8px 24px rgba(0, 0, 0, 0.52);
+}
+
+.toast {
+  border: 2px solid #f2be54;
+  color: #fff8e6;
+}
+
+.chat-head {
+  background: linear-gradient(180deg, #5c3a23 0%, #452a18 100%);
+  border-bottom: 1.5px solid #8a5c37;
+}
+
+.chat-form {
+  background: #2b1a0f;
+  border-top: 1.5px solid #7c5130;
+}
+
+.chat-input,
+#save-textarea {
+  background: #1d110a;
+  border-color: #7c5130;
+}
+
+kbd {
+  background: #2b1a0f;
+  border-color: #8a5c37;
+  color: #ffe49c;
+}
+
 
 
 
