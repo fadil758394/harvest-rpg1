@@ -60,7 +60,7 @@
   ];
 
   const CROPS = {
-    turnip: { id: "turnip", name: "Lobak", icon: "🥕", cost: 15, sell: 38, days: 2, regrow: false, season: "spring", color: "#f97316" },
+    turnip: { id: "turnip", name: "Wortel", icon: "🥕", cost: 15, sell: 38, days: 2, regrow: false, season: "spring", color: "#f97316" },
     strawberry: { id: "strawberry", name: "Stroberi", icon: "🍓", cost: 65, sell: 85, days: 5, regrow: true, season: "spring", color: "#ef4444" },
     corn: { id: "corn", name: "Jagung", icon: "🌽", cost: 40, sell: 90, days: 4, regrow: true, season: "summer", color: "#facc15" },
     melon: { id: "melon", name: "Melon", icon: "🍈", cost: 85, sell: 235, days: 5, regrow: false, season: "summer", color: "#86efac" },
@@ -76,7 +76,7 @@
   const HOTBAR_ITEMS = [
     { id: "hoe", label: "Cangkul", icon: "⛏️" },
     { id: "water", label: "Siram", icon: "🚿" },
-    { id: "seed-turnip", label: "Lobak", icon: "🥕", seed: "turnip" },
+    { id: "seed-turnip", label: "Wortel", icon: "🥕", seed: "turnip" },
     { id: "seed-strawberry", label: "Stroberi", icon: "🍓", seed: "strawberry" },
     { id: "seed-corn", label: "Jagung", icon: "🌽", seed: "corn" },
     { id: "seed-melon", label: "Melon", icon: "🍈", seed: "melon" },
@@ -94,7 +94,7 @@
     { type: "harvest_any", title: "Petani Rajin", desc: "Panen 5 tanaman apa saja", target: 5, rewardGold: 90, rewardPts: 8 },
     { type: "sell_gold", title: "Hasil Pasar", desc: "Dapatkan 200G dari Shipping Bin", target: 200, rewardGold: 120, rewardPts: 10 },
     { type: "collect_egg", title: "Peternak Pemula", desc: "Ambil 3 Telur dari Kandang Ayam", target: 3, rewardGold: 140, rewardPts: 10 },
-    { type: "harvest_crop", crop: "turnip", title: "Panen Lobak", desc: "Panen 4 Lobak segar", target: 4, rewardGold: 110, rewardPts: 8 },
+    { type: "harvest_crop", crop: "turnip", title: "Panen Wortel", desc: "Panen 4 Wortel segar", target: 4, rewardGold: 110, rewardPts: 8 },
     { type: "harvest_crop", crop: "strawberry", title: "Manisnya Stroberi", desc: "Panen 3 Stroberi", target: 3, rewardGold: 160, rewardPts: 12 },
     { type: "harvest_crop", crop: "corn", title: "Ladang Jagung", desc: "Panen 4 Jagung", target: 4, rewardGold: 170, rewardPts: 12 },
     { type: "harvest_crop", crop: "pumpkin", title: "Raja Labu", desc: "Panen 2 Labu Emas", target: 2, rewardGold: 260, rewardPts: 15 },
