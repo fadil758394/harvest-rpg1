@@ -1762,6 +1762,259 @@
   // =========================
   // 13. EVENT LISTENERS & LOOP
   // =========================
+    // =========================
+  // PATCH: DIALOG NPC, JALAN TIMUR & PEDAGANG KELILING
+  // =========================
+  const dialogueBox = document.getElementById("dialogue-box");
+  const dlgSpeaker = document.getElementById("dlg-speaker");
+  const dlgText = document.getElementById("dlg-text");
+  const dlgChoices = document.getElementById("dlg-choices");
+
+  const merchant = {
+    state: "away", // "away" | "entering" | "parked" | "leaving"
+    lastDay: null,
+    x: (COLS + 0.6) * TILE,
+    y: 4.5 * TILE,
+    visitsToday: false,
+    arrivalMin: 480,
+    leaveMin: 1140,
+    walkTimer: 0,
+    bought: {},
+  };
+
+  function setupMerchantForToday() {
+    merchant.lastDay = state.day;
+    merchant.state = "away";
+    merchant.x = (COLS + 0.6) * TILE;
+    merchant.y = 4.5 * TILE;
+    merchant.bought = {};
+    // Hari 1 pasti datang jam 06:20; hari berikutnya 55% datang jam 08:00
+    merchant.visitsToday = state.day === 1 ? true : Math.random() < 0.55;
+    merchant.arrivalMin = state.day === 1 ? 380 : 480;
+    merchant.leaveMin = 1140; // Pulang jam 19:00
+  }
+
+  function openDialogue(speaker, text, choices = []) {
+    closeModals();
+    activeModal = "dialogue";
+    dlgSpeaker.textContent = speaker;
+    dlgText.textContent = text;
+    dlgChoices.innerHTML = "";
+    choices.forEach((c) => {
+      const btn = document.createElement("button");
+      btn.className = `action-btn ${c.cls || ""}`;
+      btn.textContent = c.label;
+      btn.disabled = !!c.disabled;
+      btn.addEventListener("click", c.onClick);
+      dlgChoices.appendChild(btn);
+    });
+    dialogueBox.classList.remove("hidden");
+  }
+
+  function openPakTaniDialogue() {
+    const { season, isFestival } = getSeasonInfo();
+    const hearts = getNpcHearts();
+    let msg = `Halo! Musim ${season.name} begini pas banget buat bercocok tanam.`;
+    if (isFestival) msg = `Selamat ${season.festivalName}! Jual hasil panenmu hari ini, harganya naik 50%!`;
+    else if (state.weather === "rain") msg = "Hujan turun nih, kebunmu otomatis basah semua hari ini.";
+    else if (hearts >= 3) msg = "Kebunmu makin ramai aja! Ada yang bisa kubantu?";
+
+    openDialogue("👨‍🌾 Pak Tani", msg, [
+      { label: "🏪 Buka Kios", onClick: () => openModal("shop", "seeds") },
+      {
+        label: state.npc.talkedToday ? "💬 Sudah Ngobrol" : "💬 Ngobrol (+5 ❤️)",
+        cls: "secondary",
+        disabled: state.npc.talkedToday,
+        onClick: () => {
+          state.npc.talkedToday = true;
+          state.npc.points = Math.min(100, state.npc.points + 5);
+          AudioFX.harvest();
+          saveState();
+          openDialogue("👨‍🌾 Pak Tani", "Makasih sudah mampir ngobrol! Jangan lupa cek papan misi ya.", [
+            { label: "Tutup", onClick: closeModals },
+          ]);
+        },
+      },
+      { label: "🎁 Beri Hadiah", cls: "green", onClick: () => openModal("shop", "npc") },
+      { label: "Tutup", onClick: closeModals },
+    ]);
+  }
+
+  function openMerchantDialogue() {
+    const deals = [
+      {
+        id: "tonic",
+        label: "🧪 Ramuan +50⚡ (45G)",
+        cost: 45,
+        apply: () => {
+          state.stamina = Math.min(MAX_STAMINA, state.stamina + 50);
+          showToast("Stamina pulih +50!");
+        },
+      },
+      {
+        id: "fertilizer",
+        label: "✨ Pupuk Kilat Semua Tanaman +1 Hr (90G)",
+        cost: 90,
+        apply: () => {
+          for (const p of Object.values(state.farm)) {
+            if (p.crop) p.growth += 1;
+          }
+          showToast("Semua tanaman tumbuh 1 hari lebih cepat!");
+        },
+      },
+      {
+        id: "feedpack",
+        label: "🌾 Pakan x5 Promo (30G)",
+        cost: 30,
+        apply: () => {
+          state.coop.feed += 5;
+          showToast("Dapat 5 Pakan Ayam!");
+        },
+      },
+    ];
+
+    const choices = deals.map((d) => ({
+      label: merchant.bought[d.id] ? `✅ ${d.label.split(" (")[0]} (Habis)` : d.label,
+      cls: "green",
+      disabled: !!merchant.bought[d.id] || state.gold < d.cost,
+      onClick: () => {
+        state.gold -= d.cost;
+        merchant.bought[d.id] = true;
+        d.apply();
+        AudioFX.coin();
+        saveState();
+        updateHUD();
+        openMerchantDialogue();
+      },
+    }));
+    choices.push({ label: "Tutup", onClick: closeModals });
+
+    openDialogue(
+      "🎒 Pedagang Keliling",
+      "Permisi! Aku baru lewat dari jalan timur. Aku bawa barang langka sampai jam 19:00, mau lihat?",
+      choices
+    );
+  }
+
+  function drawMerchant() {
+    if (merchant.state === "away") return;
+    const mx = merchant.x;
+    const my = merchant.y;
+    const bob = merchant.state === "parked" ? 0 : Math.abs(Math.sin(merchant.walkTimer)) * 3;
+
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.beginPath();
+    ctx.ellipse(mx, my + 8, 12, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#8d5524";
+    ctx.fillRect(mx - 14, my - 14 - bob, 28, 16);
+    ctx.fillStyle = "#6c3fb5";
+    ctx.fillRect(mx - 10, my - 15 - bob, 20, 18);
+
+    ctx.fillStyle = "#f2c6a0";
+    ctx.beginPath();
+    ctx.arc(mx, my - 21 - bob, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#eab308";
+    ctx.fillRect(mx - 10, my - 30 - bob, 20, 6);
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(mx - 2, my - 29 - bob, 4, 4);
+
+    if (merchant.state === "parked") {
+      drawWorldLabel(mx, my - 36, "🎒 PEDAGANG", "rgba(92, 45, 145, 0.92)");
+    }
+  }
+
+  // Sambungkan otomatis ke fungsi lama tanpa ubah kode lama
+  const _origOpenModal = openModal;
+  openModal = function (type, subTab = null) {
+    dialogueBox.classList.add("hidden");
+    _origOpenModal(type, subTab);
+  };
+
+  const _origCloseModals = closeModals;
+  closeModals = function () {
+    dialogueBox.classList.add("hidden");
+    _origCloseModals();
+  };
+
+  const _origInteractTile = interactTile;
+  interactTile = function (tx, ty) {
+    if (isSleeping || activeModal) return;
+    const wx = (tx + 0.5) * TILE;
+    const wy = (ty + 0.5) * TILE;
+
+    if (inRect(tx, ty, SHOP)) {
+      player.swingTimer = 0.18;
+      openPakTaniDialogue();
+      return;
+    }
+    if (merchant.state === "parked" && Math.hypot(wx - merchant.x, wy - merchant.y) < TILE * 1.25) {
+      player.swingTimer = 0.18;
+      openMerchantDialogue();
+      return;
+    }
+    if (tx === COLS - 1 && ty === 4) {
+      showToast("➡️ Jalan menuju desa tetangga. Pedagang keliling lewat sini!");
+      return;
+    }
+    _origInteractTile(tx, ty);
+  };
+
+  const _origUpdate = update;
+  update = function (dt) {
+    _origUpdate(dt);
+    if (isSleeping || activeModal) return;
+
+    if (merchant.lastDay !== state.day) setupMerchantForToday();
+    if (!merchant.visitsToday) return;
+
+    if (merchant.state === "away" && state.minutes >= merchant.arrivalMin && state.minutes < merchant.leaveMin) {
+      merchant.state = "entering";
+      AudioFX.harvest();
+      showToast("🎒 Pedagang Keliling datang dari jalan timur!");
+    } else if (merchant.state === "entering") {
+      merchant.walkTimer += dt * 8;
+      const targetX = 14.5 * TILE;
+      const targetY = 5.5 * TILE;
+      if (merchant.x > targetX) merchant.x = Math.max(targetX, merchant.x - 85 * dt);
+      else if (merchant.y < targetY) merchant.y = Math.min(targetY, merchant.y + 85 * dt);
+      else merchant.state = "parked";
+    } else if (merchant.state === "parked" && state.minutes >= merchant.leaveMin) {
+      merchant.state = "leaving";
+      showToast("🎒 Pedagang Keliling bersiap pulang ke desa...");
+    } else if (merchant.state === "leaving") {
+      merchant.walkTimer += dt * 8;
+      const roadY = 4.5 * TILE;
+      if (merchant.y > roadY) merchant.y = Math.max(roadY, merchant.y - 85 * dt);
+      else {
+        merchant.x += 85 * dt;
+        if (merchant.x > (COLS + 0.8) * TILE) {
+          merchant.state = "away";
+          merchant.visitsToday = false;
+        }
+      }
+    }
+  };
+
+  const _origDrawTerrain = drawTerrain;
+  drawTerrain = function (timeSec) {
+    _origDrawTerrain(timeSec);
+    const { season } = getSeasonInfo();
+    ctx.fillStyle = (COLS - 1 + 4) % 2 === 0 ? season.grassA : season.grassB;
+    ctx.fillRect((COLS - 1) * TILE, 4 * TILE, TILE, TILE);
+    ctx.fillStyle = "#c8a97e";
+    ctx.fillRect(15.5 * TILE, 4 * TILE + 8, 2.5 * TILE, 32);
+    drawWorldLabel((COLS - 0.6) * TILE, 4 * TILE + 2, "➡️ DESA");
+  };
+
+  const _origDrawPlayer = drawPlayer;
+  drawPlayer = function () {
+    drawMerchant();
+    _origDrawPlayer();
+  };
+
   window.addEventListener("keydown", (e) => {
     if (activeModal === "save" && document.activeElement === saveTextarea) return;
     keys[e.code] = true;
