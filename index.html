@@ -36,6 +36,7 @@
       <div class="hud-right">
         <span class="badge gold">💰 <strong id="ui-gold">150</strong>G</span>
         <span class="badge basket" title="Kapasitas Keranjang (Jual di Shipping Bin)">🧺 <strong id="ui-basket">0/12</strong></span>
+        <button id="btn-inventory" class="icon-btn inv-btn" title="Inventory / Ransel (I)">🎒</button>
         <button id="btn-quest" class="icon-btn rel-btn" title="Papan Misi">
           📋<span id="quest-dot" class="dot hidden"></span>
         </button>
@@ -78,6 +79,26 @@
         </div>
       </div>
 
+      <!-- Modal Inventory / Ransel -->
+      <div id="inventory-modal" class="modal hidden">
+        <div class="modal-card modal-wide inv-modal-card">
+          <div class="modal-head">
+            <h3>🎒 Inventory &amp; Ransel</h3>
+            <button id="btn-close-inventory" class="icon-btn">✕</button>
+          </div>
+          <div id="inventory-summary" class="inv-summary"></div>
+          <div id="inventory-tabs" class="tabs">
+            <button class="tab active" data-tab="all">📦 Semua</button>
+            <button class="tab" data-tab="harvest">🌾 Panen &amp; Ikan</button>
+            <button class="tab" data-tab="seeds">🌱 Bibit &amp; Pakan</button>
+            <button class="tab" data-tab="ores">⛏️ Bijih &amp; Alat</button>
+            <button class="tab" data-tab="consumables">✨ Makanan &amp; Langka</button>
+          </div>
+          <div id="inventory-body" class="modal-body inv-body"></div>
+          <div id="inventory-detail" class="inv-detail">Pilih item untuk melihat detail &amp; aksi.</div>
+        </div>
+      </div>
+
       <!-- Modal Papan Misi -->
       <div id="quest-modal" class="modal hidden">
         <div class="modal-card">
@@ -115,6 +136,7 @@
         <span><kbd>Spasi</kbd>/<kbd>Klik</kbd> Aksi</span>
         <span><kbd>F</kbd> Tebas</span>
         <span><kbd>1-0</kbd> Alat</span>
+        <span><kbd>I</kbd> Inventory</span>
         <span><kbd>B</kbd> Bangun</span>
         <span><kbd>T</kbd> Chat</span>
       </div>

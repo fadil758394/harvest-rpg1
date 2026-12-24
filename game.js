@@ -96,6 +96,44 @@
     { id: "sword", label: "Pedang", icon: "⚔️" },
   ];
 
+  const ITEM_SPRITE_PATHS = {
+    turnip: "assets/items/turnip.png",
+    strawberry: "assets/items/strawberry.png",
+    corn: "assets/items/corn.png",
+    melon: "assets/items/melon.png",
+    yam: "assets/items/yam.png",
+    pumpkin: "assets/items/pumpkin.png",
+    egg: "assets/items/egg.png",
+    feed: "assets/items/feed.png",
+    carp: "assets/items/carp.png",
+    catfish: "assets/items/catfish.png",
+    bass: "assets/items/bass.png",
+    koi: "assets/items/koi.png",
+    copper: "assets/items/copper.png",
+    gold_ore: "assets/items/gold_ore.png",
+    crystal: "assets/items/crystal.png",
+    omelette: "assets/items/omelette.png",
+    veggie_soup: "assets/items/veggie_soup.png",
+    grilled_fish: "assets/items/grilled_fish.png",
+    berry_pie: "assets/items/berry_pie.png",
+    hoe: "assets/items/hoe.png",
+    water: "assets/items/water.png",
+    rod: "assets/items/rod.png",
+    sword: "assets/items/sword.png",
+    golden_elixir: "assets/items/golden_elixir.png",
+    miracle_fertilizer: "assets/items/miracle_fertilizer.png",
+    golden_charm: "assets/items/golden_charm.png",
+    star_pack: "assets/items/star_pack.png",
+    miner_crate: "assets/items/miner_crate.png",
+  };
+
+  function renderPixelIcon(itemKey, sizeCls = "px-icon-md", fallback = "📦", altText = "") {
+    const src = ITEM_SPRITE_PATHS[itemKey];
+    if (!src) return `<span>${fallback}</span>`;
+    const safeAlt = (altText || itemKey).replace(/"/g, "&quot;");
+    return `<img src="${src}" alt="${safeAlt}" class="px-icon ${sizeCls}" />`;
+  }
+
   const WATER_CAPS = [12, 24, 40];
   const BASKET_CAPS = [12, 25, 50];
   const CHICKEN_PRICE = 200;
@@ -230,6 +268,9 @@
       upgrades: { hoe: 1, water: 1, basket: 1, farm: 0, sword: 1 },
       ores: { copper: 0, gold_ore: 0, crystal: 0 },
       foods: { omelette: 1, grilled_fish: 0, veggie_soup: 0, berry_pie: 0 },
+      specialItems: { golden_elixir: 0, miracle_fertilizer: 0, golden_charm: 0 },
+      goldenCharmDay: 0,
+      merchantSchedule: { day: 0, visits: false },
       structures: {},
       meteor: null,
       deepestFloor: 1,
@@ -257,6 +298,11 @@
       upgrades: { ...base.upgrades, ...(raw.upgrades || {}) },
       ores: { ...base.ores, ...(raw.ores || {}) },
       foods: { ...base.foods, ...(raw.foods || {}) },
+      specialItems: { ...base.specialItems, ...(raw.specialItems || {}) },
+      goldenCharmDay: typeof raw.goldenCharmDay === "number" ? raw.goldenCharmDay : 0,
+      merchantSchedule: raw.merchantSchedule && typeof raw.merchantSchedule === "object"
+        ? { ...base.merchantSchedule, ...raw.merchantSchedule }
+        : { ...base.merchantSchedule },
       structures: raw.structures && typeof raw.structures === "object" ? { ...raw.structures } : {},
       meteor: raw.meteor && typeof raw.meteor === "object" ? { ...raw.meteor } : null,
       coop: { ...base.coop, ...(raw.coop || {}) },
@@ -327,6 +373,7 @@
     let mult = 1;
     if (item.season && item.season === season.id) mult += 0.3;
     if (isFestival) mult += 0.5;
+    if (state.goldenCharmDay === state.day) mult += 0.75;
     return Math.round(item.sell * mult);
   }
 
@@ -1235,7 +1282,7 @@
       btn.innerHTML = `
         <span class="slot-key">${keyLabel}</span>
         ${lvHtml}
-        <span class="slot-icon">${item.icon}</span>
+        <span class="slot-icon">${renderPixelIcon(item.seed || item.id, "px-icon-slot", item.icon, item.label)}</span>
         <span class="slot-label">${item.label}</span>
         ${qtyHtml}
       `;
@@ -1378,6 +1425,9 @@
     tree_spring: "assets/tree_spring.png",
     tree_autumn: "assets/tree_autumn.png",
     player: "assets/player.png",
+    player_up: "assets/player_up.png",
+    player_right: "assets/player_right.png",
+    player_left: "assets/player_left.png",
     npc_darma: "assets/npc_darma.png",
     slime: "assets/slime.png",
     boss_slime: "assets/boss_slime.png",
@@ -2023,15 +2073,32 @@
     ctx.ellipse(px, py + 8, 13, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const heroImg = spriteReady("player");
+    let heroKey = "player";
+    let flipX = 1;
+    if (player.facing === "up" && spriteReady("player_up")) {
+      heroKey = "player_up";
+    } else if (player.facing === "right" && spriteReady("player_right")) {
+      heroKey = "player_right";
+    } else if (player.facing === "left") {
+      if (spriteReady("player_left")) {
+        heroKey = "player_left";
+      } else if (spriteReady("player_right")) {
+        heroKey = "player_right";
+        flipX = -1;
+      } else {
+        flipX = -1;
+      }
+    }
+    const heroImg = spriteReady(heroKey) || spriteReady("player");
     if (heroImg) {
-      const tilt = player.moving ? Math.sin(player.walkTimer) * 0.07 : 0;
-      const flipX = player.facing === "left" ? -1 : 1;
+      const tilt = player.moving ? Math.sin(player.walkTimer) * 0.06 : 0;
+      const drawH = 52;
+      const drawW = Math.round(drawH * (heroImg.naturalWidth / heroImg.naturalHeight));
       ctx.save();
       ctx.translate(px, py + 6 - bob);
       ctx.rotate(tilt);
       ctx.scale(flipX, 1);
-      ctx.drawImage(heroImg, -19, -46, 38, 52);
+      ctx.drawImage(heroImg, -drawW / 2, -drawH + 6, drawW, drawH);
       ctx.restore();
     } else {
       const legOff = player.moving ? Math.sin(player.walkTimer) * 3 : 0;
@@ -2651,15 +2718,10 @@
     openRakaTrade();
   };
 
-  // Pastikan Raka selalu datang di hari penting cerita (Hari 5+ Babak 4, Hari 7 Babak 5)
+  // Ikuti jadwal Pedagang Keliling (setiap 5 hari sekali dengan kemungkinan 50%)
   const _rtOrigSetupMerchant = setupMerchantForToday;
   setupMerchantForToday = function () {
     _rtOrigSetupMerchant();
-    const st = getRT();
-    if ((state.day >= 5 && !st.seen.act4) || (state.day >= 7 && !st.seen.act5)) {
-      merchant.visitsToday = true;
-      merchant.arrivalMin = 420; // Datang jam 07:00
-    }
   };
 
   // Catat total hasil jual dari Shipping Bin tanpa ubah fungsi lama
@@ -2736,10 +2798,20 @@
     merchant.x = (COLS + 0.6) * TILE;
     merchant.y = 4.5 * TILE;
     merchant.bought = {};
-    // Hari 1 pasti datang jam 06:20; hari berikutnya 55% datang jam 08:00
-    merchant.visitsToday = state.day === 1 ? true : Math.random() < 0.55;
-    merchant.arrivalMin = state.day === 1 ? 380 : 480;
-    merchant.leaveMin = 1140; // Pulang jam 19:00
+
+    // Pedagang keliling hanya berpeluang datang setiap 5 hari sekali (Hari 5, 10, 15, ...) dengan peluang 50%
+    const isMerchantCycleDay = state.day >= 5 && state.day % 5 === 0;
+    if (isMerchantCycleDay) {
+      if (!state.merchantSchedule || state.merchantSchedule.day !== state.day) {
+        state.merchantSchedule = { day: state.day, visits: Math.random() < 0.5 };
+        saveState();
+      }
+      merchant.visitsToday = !!state.merchantSchedule.visits;
+    } else {
+      merchant.visitsToday = false;
+    }
+    merchant.arrivalMin = 480; // Datang jam 08:00
+    merchant.leaveMin = 1140;  // Pulang jam 19:00
   }
 
   function openDialogue(speaker, text, choices = []) {
@@ -6649,6 +6721,454 @@
 
   updateOreHUD();
   generateRushOrder();
+
+  // =========================================================
+  // PATCH V5: INVENTORY PIXEL ART, ITEM LANGKA PEDAGANG (5 HARI / 50%)
+  // =========================================================
+  const RARE_MERCHANT_ITEMS = {
+    golden_elixir: {
+      id: "golden_elixir",
+      name: "Eliksir Emas",
+      icon: "🧪",
+      cost: 280,
+      stored: true,
+      shortDesc: "Pulih 100% Stamina + Air Penuh + Buff Lari & Tebas 2× (120 dtk)",
+      desc: "Ramuan premium racikan kota: memulihkan 100% Stamina, mengisi penuh penyiram, serta mengaktifkan Lari Cepat & Kekuatan Tebas 2× selama 120 detik.",
+    },
+    miracle_fertilizer: {
+      id: "miracle_fertilizer",
+      name: "Pupuk Ajaib Instan",
+      icon: "✨",
+      cost: 350,
+      stored: true,
+      shortDesc: "SEMUA tanaman di kebun langsung matang siap panen seketika!",
+      desc: "Pupuk super konsentrat: langsung mematangkan seluruh tanaman yang sedang tumbuh di kebun hingga siap panen saat ini juga.",
+    },
+    golden_charm: {
+      id: "golden_charm",
+      name: "Jimat Panen Emas",
+      icon: "🧿",
+      cost: 420,
+      stored: true,
+      shortDesc: "Harga jual +75% sepanjang hari ini + siram otomatis seluruh kebun!",
+      desc: "Jimat keberuntungan pedagang: menaikkan harga jual semua hasil panen, telur, & ikan sebesar +75% sepanjang hari ini sekaligus menyiram seluruh lahan.",
+    },
+    star_pack: {
+      id: "star_pack",
+      name: "Paket Bibit Bintang",
+      icon: "🌟",
+      cost: 320,
+      stored: false,
+      shortDesc: "+3 Labu Emas, +3 Melon, & +3 Stroberi (langsung masuk stok bibit)",
+      desc: "Paket bibit bernilai tinggi berisi 3 Bibit Labu Emas, 3 Bibit Melon, dan 3 Bibit Stroberi sekaligus.",
+    },
+    miner_crate: {
+      id: "miner_crate",
+      name: "Peti Tambang Elit",
+      icon: "🧰",
+      cost: 450,
+      stored: false,
+      shortDesc: "+4 Tembaga, +3 Bijih Emas, & +2 Kristal Bintang (masuk Inventory)",
+      desc: "Peti logam langka berisi 4 Bijih Tembaga, 3 Bijih Emas, dan 2 Kristal Bintang untuk percepat tempa pedang & bangun desa.",
+    },
+  };
+
+  function useRareItem(itemId) {
+    if (!state.specialItems || (state.specialItems[itemId] || 0) <= 0) {
+      AudioFX.error();
+      showToast("Stok item langka habis!");
+      return false;
+    }
+
+    if (itemId === "golden_elixir") {
+      state.specialItems.golden_elixir -= 1;
+      state.stamina = MAX_STAMINA;
+      state.water = getWaterMax();
+      adv.buffs.speed = Math.max(adv.buffs.speed || 0, 120);
+      adv.buffs.power = Math.max(adv.buffs.power || 0, 120);
+      AudioFX.upgrade();
+      spawnParticles(player.x, player.y - 16, "#ffd166", 18);
+      spawnText(player.x, player.y - 34, "✨ ELIKSIR EMAS!", "#fde047");
+      showToast("Eliksir Emas aktif! Stamina & Air penuh + Buff Lari & Tebas 120 dtk!");
+    } else if (itemId === "miracle_fertilizer") {
+      let matured = 0;
+      for (const plot of Object.values(state.farm)) {
+        if (plot.crop && CROPS[plot.crop]) {
+          const need = CROPS[plot.crop].days;
+          if (plot.growth < need) {
+            plot.growth = need;
+            matured += 1;
+          }
+          plot.watered = true;
+        }
+      }
+      if (matured === 0) {
+        AudioFX.error();
+        showToast("Belum ada tanaman yang sedang tumbuh untuk dimatangkan!");
+        return false;
+      }
+      state.specialItems.miracle_fertilizer -= 1;
+      AudioFX.upgrade();
+      spawnParticles(player.x, player.y - 16, "#c084fc", 22);
+      spawnText(player.x, player.y - 34, `✨ ${matured} TANAMAN MATANG!`, "#e879f9");
+      showToast(`Pupuk Ajaib bekerja! ${matured} tanaman langsung siap panen!`);
+    } else if (itemId === "golden_charm") {
+      if (state.goldenCharmDay === state.day) {
+        AudioFX.error();
+        showToast("Jimat Panen Emas sudah aktif hari ini!");
+        return false;
+      }
+      state.specialItems.golden_charm -= 1;
+      state.goldenCharmDay = state.day;
+      for (const plot of Object.values(state.farm)) {
+        if (plot.tilled) plot.watered = true;
+      }
+      AudioFX.upgrade();
+      spawnParticles(player.x, player.y - 16, "#38bdf8", 22);
+      spawnText(player.x, player.y - 34, "🧿 HARGA JUAL +75%!", "#fde047");
+      showToast("Jimat Panen Emas aktif! Harga jual +75% hari ini & seluruh kebun tersiram!");
+    } else {
+      return false;
+    }
+
+    saveState();
+    updateHUD();
+    renderHotbar();
+    if (activeModal === "inventory") renderInventory();
+    return true;
+  }
+
+  // Override menu dagang Pedagang Keliling (Raka) dengan item mahal tapi sangat efektif
+  openRakaTrade = function () {
+    const st = getRT();
+    const disc = st.rakaDiscount ? 0.75 : 1;
+    const deals = Object.values(RARE_MERCHANT_ITEMS).map((item) => ({
+      ...item,
+      finalCost: Math.round(item.cost * disc),
+    }));
+
+    const choices = deals.map((d) => ({
+      label: merchant.bought[d.id]
+        ? `✅ ${d.name} (Habis)`
+        : `${d.icon} ${d.name} (${d.finalCost}G) — ${d.shortDesc}`,
+      cls: "green",
+      disabled: !!merchant.bought[d.id] || state.gold < d.finalCost,
+      onClick: () => {
+        state.gold -= d.finalCost;
+        merchant.bought[d.id] = true;
+        if (d.stored) {
+          state.specialItems[d.id] = (state.specialItems[d.id] || 0) + 1;
+          showToast(`${d.name} masuk ke Inventory (tekan I untuk pakai)!`);
+        } else if (d.id === "star_pack") {
+          state.seeds.pumpkin = (state.seeds.pumpkin || 0) + 3;
+          state.seeds.melon = (state.seeds.melon || 0) + 3;
+          state.seeds.strawberry = (state.seeds.strawberry || 0) + 3;
+          renderHotbar();
+          showToast("Dapat +3 Bibit Labu Emas, +3 Melon, & +3 Stroberi!");
+        } else if (d.id === "miner_crate") {
+          state.ores.copper = (state.ores.copper || 0) + 4;
+          state.ores.gold_ore = (state.ores.gold_ore || 0) + 3;
+          state.ores.crystal = (state.ores.crystal || 0) + 2;
+          updateOreHUD();
+          showToast("Dapat +4 Tembaga, +3 Bijih Emas, & +2 Kristal Bintang!");
+        }
+        AudioFX.coin();
+        saveState();
+        updateHUD();
+        openRakaTrade();
+      },
+    }));
+    choices.push({ label: "🎒 Buka Inventory", cls: "secondary", onClick: () => openInventoryModal("consumables") });
+    choices.push({ label: "Tutup", onClick: closeModals });
+
+    const intro = st.rakaDiscount
+      ? "Barang premium rute timur datang tiap 5 hari sekali (peluang 50%). Khusus buatmu, potongan 25%! Harganya mahal, tapi efeknya luar biasa."
+      : "Aku cuma singgah tiap 5 hari sekali (peluang 50%) sampai jam 19:00. Barangnya memang mahal, tapi sangat efektif buat mempercepat kebun & tambangmu!";
+    openDialogue("🎒 Pedagang Langka — Raka", intro, choices);
+  };
+
+  // --- SISTEM MODAL INVENTORY ---
+  const inventoryModal = document.getElementById("inventory-modal");
+  const inventorySummaryEl = document.getElementById("inventory-summary");
+  const inventoryBodyEl = document.getElementById("inventory-body");
+  const inventoryDetailEl = document.getElementById("inventory-detail");
+  let activeInvTab = "all";
+  let selectedInvKey = null;
+
+  function buildInventoryEntries() {
+    const entries = [];
+
+    // 1. Panen & Telur & Ikan (basket)
+    for (const [id, item] of Object.entries(ITEMS)) {
+      const qty = state.basket[id] || 0;
+      const isFish = !!FISH_POOL[id];
+      const sellVal = getItemSellPrice(id);
+      entries.push({
+        key: `basket:${id}`,
+        spriteKey: id,
+        name: item.name,
+        qty,
+        tab: "harvest",
+        category: isFish ? "Ikan" : id === "egg" ? "Ternak" : "Hasil Panen",
+        desc: `Nilai jual saat ini: ${sellVal}G/buah (jual di Shipping Bin atau pakai di Dapur).`,
+        fallback: item.icon,
+      });
+    }
+
+    // 2. Bibit & Pakan
+    for (const [id, crop] of Object.entries(CROPS)) {
+      const qty = state.seeds[id] || 0;
+      const hotbarIdx = HOTBAR_ITEMS.findIndex((h) => h.seed === id);
+      entries.push({
+        key: `seed:${id}`,
+        spriteKey: id,
+        name: `Bibit ${crop.name}`,
+        qty,
+        tab: "seeds",
+        category: "Bibit",
+        desc: `Tumbuh ${crop.days} hari${crop.regrow ? " (bisa panen ulang)" : ""}. Harga jual panen dasar: ${crop.sell}G.`,
+        fallback: crop.icon,
+        actionLabel: hotbarIdx >= 0 ? "Pilih di Hotbar" : null,
+        onAction: hotbarIdx >= 0
+          ? () => {
+              activeToolIndex = hotbarIdx;
+              renderHotbar();
+              closeModals();
+              showToast(`Memilih Bibit ${crop.name} di Hotbar!`);
+            }
+          : null,
+      });
+    }
+    entries.push({
+      key: "coop:feed",
+      spriteKey: "feed",
+      name: "Pakan Ayam",
+      qty: state.coop.feed || 0,
+      tab: "seeds",
+      category: "Pakan",
+      desc: "Bawa ke Kandang Ayam untuk memberi makan ayam agar bertelur besok pagi.",
+      fallback: "🌾",
+    });
+
+    // 3. Bijih & Alat
+    for (const [id, ore] of Object.entries(ORE_INFO)) {
+      entries.push({
+        key: `ore:${id}`,
+        spriteKey: id,
+        name: ore.name,
+        qty: state.ores[id] || 0,
+        tab: "ores",
+        category: "Bijih Tambang",
+        desc: "Material tambang untuk menempa Pedang lebih kuat & membangun fasilitas desa (tekan B).",
+        fallback: ore.icon,
+      });
+    }
+
+    const toolEntries = [
+      { id: "hoe", name: "Cangkul", lv: state.upgrades.hoe || 1, desc: `Level ${state.upgrades.hoe || 1} — Menggemburkan tanah kebun.` },
+      { id: "water", name: "Penyiram", lv: state.upgrades.water || 1, desc: `Level ${state.upgrades.water || 1} — Kapasitas ${state.water}/${getWaterMax()} air.` },
+      { id: "rod", name: "Pancing", lv: 1, desc: "Memancing ikan di Kolam (mini-game)." },
+      { id: "sword", name: "Pedang", lv: state.upgrades.sword || 1, desc: `${(SWORD_TIERS[state.upgrades.sword || 1] || SWORD_TIERS[1]).name} — Tebas monster & batu tambang (F).` },
+    ];
+    for (const t of toolEntries) {
+      const hIdx = HOTBAR_ITEMS.findIndex((h) => h.id === t.id);
+      entries.push({
+        key: `tool:${t.id}`,
+        spriteKey: t.id,
+        name: t.name,
+        qty: 1,
+        qtyBadge: `Lv.${t.lv}`,
+        tab: "ores",
+        category: "Peralatan",
+        desc: t.desc,
+        fallback: "⚒️",
+        actionLabel: hIdx >= 0 ? "Pakai Alat" : null,
+        onAction: hIdx >= 0
+          ? () => {
+              activeToolIndex = hIdx;
+              renderHotbar();
+              closeModals();
+              showToast(`Memakai ${t.name}!`);
+            }
+          : null,
+      });
+    }
+
+    // 4. Makanan & Item Langka Pedagang
+    for (const [id, item] of Object.entries(RARE_MERCHANT_ITEMS)) {
+      if (!item.stored) continue;
+      const qty = (state.specialItems && state.specialItems[id]) || 0;
+      entries.push({
+        key: `rare:${id}`,
+        spriteKey: id,
+        name: item.name,
+        qty,
+        tab: "consumables",
+        category: "Item Langka",
+        rare: true,
+        desc: item.desc,
+        fallback: item.icon,
+        actionLabel: qty > 0 ? "Gunakan Sekarang" : null,
+        onAction: qty > 0 ? () => useRareItem(id) : null,
+      });
+    }
+
+    for (const [id, food] of Object.entries(FOOD_DEFS)) {
+      const qty = state.foods[id] || 0;
+      entries.push({
+        key: `food:${id}`,
+        spriteKey: id,
+        name: food.name,
+        qty,
+        tab: "consumables",
+        category: "Makanan",
+        desc: food.desc,
+        fallback: food.icon,
+        actionLabel: qty > 0 ? "Makan Sekarang" : null,
+        onAction: qty > 0
+          ? () => {
+              eatFood(id);
+              renderInventory();
+            }
+          : null,
+      });
+    }
+
+    return entries;
+  }
+
+  function renderInventory() {
+    if (!inventoryModal) return;
+    document.querySelectorAll("#inventory-tabs .tab").forEach((t) => {
+      t.classList.toggle("active", t.dataset.tab === activeInvTab);
+    });
+
+    const allEntries = buildInventoryEntries();
+    const basketCount = getBasketTotal();
+    const basketMax = getBasketMax();
+    const nextMerchantDay = state.day % 5 === 0 ? state.day : state.day + (5 - (state.day % 5));
+    const merchantHint =
+      merchant.state === "parked" || merchant.state === "entering"
+        ? "🎒 Pedagang ada di desa!"
+        : state.day % 5 === 0
+        ? "🎒 Hari Pedagang (50%)"
+        : `🎒 Jadwal Pedagang: Hr ${nextMerchantDay} (50%)`;
+
+    inventorySummaryEl.innerHTML = `
+      <div class="inv-summary-pills">
+        <span class="inv-pill">🧺 Keranjang: ${basketCount}/${basketMax}</span>
+        <span class="inv-pill">💰 ${state.gold}G</span>
+        <span class="inv-pill">${merchantHint}</span>
+        ${state.goldenCharmDay === state.day ? '<span class="inv-pill charm-active">🧿 Jimat +75% Aktif</span>' : ""}
+      </div>
+    `;
+
+    let filtered = activeInvTab === "all"
+      ? allEntries.filter((e) => e.qty > 0)
+      : allEntries.filter((e) => e.tab === activeInvTab);
+
+    if (activeInvTab === "all" && filtered.length === 0) {
+      filtered = allEntries.filter((e) => e.key.startsWith("tool:"));
+    }
+
+    if (!filtered.length) {
+      inventoryBodyEl.innerHTML = '<div class="inv-empty-state">Belum ada item di kategori ini.</div>';
+      inventoryDetailEl.innerHTML = "Pilih item untuk melihat detail &amp; aksi.";
+      return;
+    }
+
+    if (!selectedInvKey || !filtered.some((e) => e.key === selectedInvKey)) {
+      selectedInvKey = filtered[0].key;
+    }
+
+    const grid = document.createElement("div");
+    grid.className = "inv-grid";
+    filtered.forEach((entry) => {
+      const slot = document.createElement("button");
+      slot.type = "button";
+      slot.className = `inv-slot ${entry.qty <= 0 ? "empty" : ""} ${entry.rare ? "rare" : ""} ${entry.key === selectedInvKey ? "selected" : ""}`;
+      slot.innerHTML = `
+        ${entry.rare ? '<span class="inv-slot-tag">LANGKA</span>' : ""}
+        <span class="inv-slot-qty">${entry.qtyBadge || `×${entry.qty}`}</span>
+        ${renderPixelIcon(entry.spriteKey, "px-icon-lg", entry.fallback, entry.name)}
+        <span class="inv-slot-name" title="${entry.name}">${entry.name}</span>
+      `;
+      slot.addEventListener("click", () => {
+        selectedInvKey = entry.key;
+        renderInventory();
+      });
+      grid.appendChild(slot);
+    });
+
+    inventoryBodyEl.innerHTML = "";
+    inventoryBodyEl.appendChild(grid);
+
+    const sel = filtered.find((e) => e.key === selectedInvKey) || filtered[0];
+    inventoryDetailEl.innerHTML = `
+      <div class="inv-detail-left">
+        ${renderPixelIcon(sel.spriteKey, "px-icon-md", sel.fallback, sel.name)}
+        <div>
+          <div class="inv-detail-title">${sel.name} <small style="opacity:0.75;font-weight:600;">(${sel.category} · ${sel.qtyBadge || `Milik: ${sel.qty}`})</small></div>
+          <div class="inv-detail-desc">${sel.desc}</div>
+        </div>
+      </div>
+      <div id="inv-detail-action"></div>
+    `;
+    if (sel.actionLabel && sel.onAction) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "action-btn";
+      btn.textContent = sel.actionLabel;
+      btn.addEventListener("click", sel.onAction);
+      inventoryDetailEl.querySelector("#inv-detail-action").appendChild(btn);
+    }
+  }
+
+  function openInventoryModal(tab = null) {
+    closeModals();
+    if (tab) activeInvTab = tab;
+    activeModal = "inventory";
+    if (inventoryModal) {
+      inventoryModal.classList.remove("hidden");
+      renderInventory();
+    }
+  }
+
+  const _invOrigCloseModals = closeModals;
+  closeModals = function () {
+    if (inventoryModal) inventoryModal.classList.add("hidden");
+    _invOrigCloseModals();
+  };
+
+  document.querySelectorAll("#inventory-tabs .tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeInvTab = btn.dataset.tab;
+      renderInventory();
+    });
+  });
+
+  const btnInventory = document.getElementById("btn-inventory");
+  if (btnInventory) btnInventory.addEventListener("click", () => openInventoryModal());
+  const btnCloseInventory = document.getElementById("btn-close-inventory");
+  if (btnCloseInventory) btnCloseInventory.addEventListener("click", closeModals);
+  if (inventoryModal) {
+    inventoryModal.addEventListener("click", (e) => {
+      if (e.target === inventoryModal) closeModals();
+    });
+  }
+  const basketBadgeEl = document.querySelector(".badge.basket");
+  if (basketBadgeEl) {
+    basketBadgeEl.addEventListener("click", () => openInventoryModal("harvest"));
+  }
+
+  window.addEventListener("keydown", (e) => {
+    const activeEl = document.activeElement;
+    if (activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA")) return;
+    if (e.code === "KeyI") {
+      if (activeModal === "inventory") closeModals();
+      else if (!activeModal && !isSleeping) openInventoryModal();
+    }
+  });
 
   // Start Game Loop
   updateHUD();
