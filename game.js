@@ -9,6 +9,7 @@
   const COLS = 18;
   const ROWS = 13;
   const MAX_STAMINA = 100;
+  const MAX_HP = 100;
   const DAYS_PER_SEASON = 7;
 
   // Area Lahan Kebun (Base: 8x4 = 32 petak | Expanded: 10x5 = 50 petak)
@@ -116,6 +117,8 @@
     veggie_soup: "assets/items/veggie_soup.png",
     grilled_fish: "assets/items/grilled_fish.png",
     berry_pie: "assets/items/berry_pie.png",
+    herbal_tea: "assets/items/herbal_tea.png",
+    golden_stew: "assets/items/golden_stew.png",
     hoe: "assets/items/hoe.png",
     water: "assets/items/water.png",
     rod: "assets/items/rod.png",
@@ -261,13 +264,14 @@
       minutes: 360, // 06:00
       weather: "sunny",
       gold: 180,
+      hp: MAX_HP,
       stamina: MAX_STAMINA,
       water: WATER_CAPS[0],
       seeds: { turnip: 4, strawberry: 1, corn: 0, melon: 0, yam: 0, pumpkin: 0 },
       basket: { turnip: 0, strawberry: 0, corn: 0, melon: 0, yam: 0, pumpkin: 0, egg: 0, carp: 0, catfish: 0, bass: 0, koi: 0 },
       upgrades: { hoe: 1, water: 1, basket: 1, farm: 0, sword: 1 },
       ores: { copper: 0, gold_ore: 0, crystal: 0 },
-      foods: { omelette: 1, grilled_fish: 0, veggie_soup: 0, berry_pie: 0 },
+      foods: { omelette: 1, grilled_fish: 0, veggie_soup: 0, berry_pie: 0, herbal_tea: 0, golden_stew: 0 },
       specialItems: { golden_elixir: 0, miracle_fertilizer: 0, golden_charm: 0 },
       goldenCharmDay: 0,
       merchantSchedule: { day: 0, visits: false },
@@ -299,6 +303,7 @@
       ores: { ...base.ores, ...(raw.ores || {}) },
       foods: { ...base.foods, ...(raw.foods || {}) },
       specialItems: { ...base.specialItems, ...(raw.specialItems || {}) },
+      hp: typeof raw.hp === "number" ? Math.max(0, Math.min(MAX_HP, raw.hp)) : MAX_HP,
       goldenCharmDay: typeof raw.goldenCharmDay === "number" ? raw.goldenCharmDay : 0,
       merchantSchedule: raw.merchantSchedule && typeof raw.merchantSchedule === "object"
         ? { ...base.merchantSchedule, ...raw.merchantSchedule }
@@ -464,6 +469,8 @@
   const uiWeather = document.getElementById("ui-weather");
   const uiGold = document.getElementById("ui-gold");
   const uiBasket = document.getElementById("ui-basket");
+  const uiHpBar = document.getElementById("ui-hp-bar");
+  const uiHpText = document.getElementById("ui-hp-text");
   const uiStaminaBar = document.getElementById("ui-stamina-bar");
   const uiStaminaText = document.getElementById("ui-stamina-text");
   const uiWaterBar = document.getElementById("ui-water-bar");
@@ -836,6 +843,7 @@
 
     state.day += 1;
     state.minutes = 360; // 06:00
+    state.hp = MAX_HP;
     state.stamina = MAX_STAMINA;
     state.npc.talkedToday = false;
     state.npc.giftedToday = false;
@@ -1254,8 +1262,14 @@
     uiGold.textContent = state.gold;
     uiBasket.textContent = `${getBasketTotal()}/${getBasketMax()}`;
 
-    uiStaminaBar.style.width = `${(state.stamina / MAX_STAMINA) * 100}%`;
-    uiStaminaText.textContent = state.stamina;
+    const hpVal = typeof state.hp === "number" ? state.hp : MAX_HP;
+    const hpPct = Math.max(0, Math.min(100, (hpVal / MAX_HP) * 100));
+    if (uiHpBar) uiHpBar.style.width = `${hpPct}%`;
+    if (uiHpText) uiHpText.textContent = Math.ceil(hpVal);
+
+    const stamPct = Math.max(0, Math.min(100, (state.stamina / MAX_STAMINA) * 100));
+    uiStaminaBar.style.width = `${stamPct}%`;
+    uiStaminaText.textContent = Math.ceil(state.stamina);
 
     const wMax = getWaterMax();
     uiWaterBar.style.width = `${Math.min(100, (state.water / wMax) * 100)}%`;
@@ -1429,6 +1443,8 @@
     player_right: "assets/player_right.png",
     player_left: "assets/player_left.png",
     npc_darma: "assets/npc_darma.png",
+    npc_merchant: "assets/npc_merchant.png",
+    chicken: "assets/chicken.png",
     slime: "assets/slime.png",
     boss_slime: "assets/boss_slime.png",
   };
@@ -1988,22 +2004,34 @@
       ctx.fillRect(cx + cw / 2 - 10, cy + 38, 20, 20);
     }
 
-    // Gambar Ayam hidup dengan bayangan
+    // Gambar Ayam hidup dengan sprite pixel art & bayangan
+    const chickenImg = spriteReady("chicken");
     for (let i = 0; i < state.coop.chickens; i++) {
       const b = coopBirds[i];
       const hop = Math.abs(Math.sin(timeSec * 6 + i)) * 2.5;
       ctx.fillStyle = "rgba(0,0,0,0.22)";
       ctx.beginPath();
-      ctx.ellipse(b.x, b.y + 5, 7, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(b.x, b.y + 6, 9, 3.5, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#fff9e6";
-      ctx.beginPath();
-      ctx.ellipse(b.x, b.y - hop, 8, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#e53935";
-      ctx.fillRect(b.x - 2, b.y - 9 - hop, 4, 3);
-      ctx.fillStyle = "#f59e0b";
-      ctx.fillRect(b.vx >= 0 ? b.x + 6 : b.x - 9, b.y - 3 - hop, 3, 2);
+      if (chickenImg) {
+        const flipX = b.vx < 0 ? -1 : 1;
+        const cH = 24;
+        const cW = Math.round(cH * (chickenImg.naturalWidth / chickenImg.naturalHeight));
+        ctx.save();
+        ctx.translate(b.x, b.y + 4 - hop);
+        ctx.scale(flipX, 1);
+        ctx.drawImage(chickenImg, -cW / 2, -cH + 2, cW, cH);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = "#fff9e6";
+        ctx.beginPath();
+        ctx.ellipse(b.x, b.y - hop, 8, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#e53935";
+        ctx.fillRect(b.x - 2, b.y - 9 - hop, 4, 3);
+        ctx.fillStyle = "#f59e0b";
+        ctx.fillRect(b.vx >= 0 ? b.x + 6 : b.x - 9, b.y - 3 - hop, 3, 2);
+      }
     }
 
     const coopStatusY = cy + 6;
@@ -2927,22 +2955,34 @@
     ctx.ellipse(mx, my + 8, 12, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#8d5524";
-    ctx.fillRect(mx - 14, my - 14 - bob, 28, 16);
-    ctx.fillStyle = "#6c3fb5";
-    ctx.fillRect(mx - 10, my - 15 - bob, 20, 18);
+    const merchImg = spriteReady("npc_merchant");
+    if (merchImg) {
+      const mH = 52;
+      const mW = Math.round(mH * (merchImg.naturalWidth / merchImg.naturalHeight));
+      const flipX = merchant.state === "entering" ? -1 : 1;
+      ctx.save();
+      ctx.translate(mx, my + 6 - bob);
+      ctx.scale(flipX, 1);
+      ctx.drawImage(merchImg, -mW / 2, -mH + 6, mW, mH);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = "#8d5524";
+      ctx.fillRect(mx - 14, my - 14 - bob, 28, 16);
+      ctx.fillStyle = "#6c3fb5";
+      ctx.fillRect(mx - 10, my - 15 - bob, 20, 18);
 
-    ctx.fillStyle = "#f2c6a0";
-    ctx.beginPath();
-    ctx.arc(mx, my - 21 - bob, 9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#eab308";
-    ctx.fillRect(mx - 10, my - 30 - bob, 20, 6);
-    ctx.fillStyle = "#ef4444";
-    ctx.fillRect(mx - 2, my - 29 - bob, 4, 4);
+      ctx.fillStyle = "#f2c6a0";
+      ctx.beginPath();
+      ctx.arc(mx, my - 21 - bob, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#eab308";
+      ctx.fillRect(mx - 10, my - 30 - bob, 20, 6);
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(mx - 2, my - 29 - bob, 4, 4);
+    }
 
     if (merchant.state === "parked") {
-      drawWorldLabel(mx, my - 36, "🎒 PEDAGANG", "rgba(92, 45, 145, 0.92)");
+      drawWorldLabel(mx, my - 48, "🎒 PEDAGANG", "rgba(92, 45, 145, 0.92)");
     }
   }
 
@@ -4311,22 +4351,43 @@
       id: "omelette",
       name: "Telur Dadar Hangat",
       icon: "🍳",
+      hp: 0,
       stamina: 45,
       buffSpeed: 0,
       buffPower: 0,
-      desc: "Pulihkan +45⚡ Stamina",
+      cookTime: 3,
+      desc: "Pulihkan +45⚡ Stamina (Masak: 3 dtk)",
       reqText: "1× 🥚 Telur Segar",
       canCook: () => (state.basket.egg || 0) >= 1,
       consume: () => { state.basket.egg -= 1; },
+    },
+    herbal_tea: {
+      id: "herbal_tea",
+      name: "Teh Herbal Madu",
+      icon: "🍵",
+      hp: 45,
+      stamina: 20,
+      buffSpeed: 0,
+      buffPower: 0,
+      cookTime: 4,
+      desc: "❤️ Healing +45 HP & +20⚡ Stamina (Masak: 4 dtk)",
+      reqText: "2× 🥕 Wortel atau 1× 🍓 Stroberi",
+      canCook: () => (state.basket.strawberry || 0) >= 1 || (state.basket.turnip || 0) >= 2,
+      consume: () => {
+        if ((state.basket.strawberry || 0) >= 1) state.basket.strawberry -= 1;
+        else state.basket.turnip -= 2;
+      },
     },
     veggie_soup: {
       id: "veggie_soup",
       name: "Sup Sayur Kebun",
       icon: "🥣",
+      hp: 15,
       stamina: 55,
       buffSpeed: 0,
       buffPower: 0,
-      desc: "Pulihkan +55⚡ Stamina",
+      cookTime: 5,
+      desc: "Pulihkan +55⚡ Stamina & +15❤️ HP (Masak: 5 dtk)",
       reqText: "2× Tanaman Panen apa saja",
       canCook: () => Object.keys(CROPS).reduce((s, k) => s + (state.basket[k] || 0), 0) >= 2,
       consume: () => {
@@ -4343,10 +4404,12 @@
       id: "grilled_fish",
       name: "Ikan Bakar Bumbu",
       icon: "🐟",
+      hp: 0,
       stamina: 65,
       buffSpeed: 45,
       buffPower: 0,
-      desc: "+65⚡ Stamina & 🏃 Lari Cepat +35% (45 dtk)",
+      cookTime: 6,
+      desc: "+65⚡ Stamina & 🏃 Lari Cepat +35% (45 dtk · Masak: 6 dtk)",
       reqText: "1× Ikan apa saja",
       canCook: () => Object.keys(FISH_POOL).reduce((s, k) => s + (state.basket[k] || 0), 0) >= 1,
       consume: () => {
@@ -4362,10 +4425,12 @@
       id: "berry_pie",
       name: "Pai Spesial Lembah",
       icon: "🍰",
+      hp: 20,
       stamina: 100,
       buffSpeed: 60,
       buffPower: 60,
-      desc: "+100⚡ Penuh + ⚡ Lari Cepat & Tebasan Kuat (60 dtk)",
+      cookTime: 7,
+      desc: "+100⚡ Penuh + +20❤️ HP + Buff Lari & Tebas (60 dtk · Masak: 7 dtk)",
       reqText: "1× 🍓/🍈/🎃 + 1× 🥚 Telur",
       canCook: () =>
         (state.basket.egg || 0) >= 1 &&
@@ -4373,6 +4438,37 @@
       consume: () => {
         state.basket.egg -= 1;
         for (const k of ["strawberry", "melon", "pumpkin"]) {
+          if ((state.basket[k] || 0) > 0) {
+            state.basket[k] -= 1;
+            break;
+          }
+        }
+      },
+    },
+    golden_stew: {
+      id: "golden_stew",
+      name: "Semur Labu Spesial",
+      icon: "🍲",
+      hp: 100,
+      stamina: 40,
+      buffSpeed: 0,
+      buffPower: 45,
+      cookTime: 8,
+      desc: "❤️ Healing +100 HP Penuh + +40⚡ Stamina + Tebas Kuat 45 dtk (Masak: 8 dtk)",
+      reqText: "1× 🎃/🍈/🌽 + 1× 🥚 Telur + 1× Ikan",
+      canCook: () =>
+        (state.basket.egg || 0) >= 1 &&
+        ((state.basket.pumpkin || 0) + (state.basket.melon || 0) + (state.basket.corn || 0) >= 1) &&
+        Object.keys(FISH_POOL).reduce((s, k) => s + (state.basket[k] || 0), 0) >= 1,
+      consume: () => {
+        state.basket.egg -= 1;
+        for (const k of ["pumpkin", "melon", "corn"]) {
+          if ((state.basket[k] || 0) > 0) {
+            state.basket[k] -= 1;
+            break;
+          }
+        }
+        for (const k of Object.keys(FISH_POOL)) {
           if ((state.basket[k] || 0) > 0) {
             state.basket[k] -= 1;
             break;
@@ -4916,29 +5012,118 @@
   // =========================================================
   // 3. DAPUR MASAK & MAKANAN BERENERGI
   // =========================================================
+  const cookingJob = {
+    active: false,
+    foodId: null,
+    total: 0,
+    remaining: 0,
+  };
+
+  const cookHudPill = document.createElement("div");
+  cookHudPill.id = "cook-hud-pill";
+  cookHudPill.className = "cook-hud-pill hidden";
+  cookHudPill.innerHTML = `<span id="cook-hud-text">🍳 Memasak...</span><div class="cook-hud-mini-bar"><div id="cook-hud-fill" class="cook-hud-mini-fill" style="width:0%"></div></div>`;
+  zoneHudEl.appendChild(cookHudPill);
+  const cookHudText = cookHudPill.querySelector("#cook-hud-text");
+  const cookHudFill = cookHudPill.querySelector("#cook-hud-fill");
+
+  function startCookingFood(foodId) {
+    const f = FOOD_DEFS[foodId];
+    if (!f) return;
+    if (cookingJob.active) {
+      AudioFX.error();
+      showToast("Dapur sedang memasak! Tunggu sampai selesai dulu.");
+      return;
+    }
+    if (!f.canCook()) {
+      AudioFX.error();
+      showToast("Bahan memasak belum cukup!");
+      return;
+    }
+    f.consume();
+    cookingJob.active = true;
+    cookingJob.foodId = f.id;
+    cookingJob.total = f.cookTime || 4;
+    cookingJob.remaining = cookingJob.total;
+    AudioFX.plant();
+    saveState();
+    updateHUD();
+    renderCookModal();
+    showToast(`🔥 Mulai memasak ${f.name} (${cookingJob.total} detik)...`);
+  }
+
+  function tickCooking(dt) {
+    if (!cookingJob.active) {
+      cookHudPill.classList.add("hidden");
+      return;
+    }
+    cookingJob.remaining = Math.max(0, cookingJob.remaining - dt);
+    const f = FOOD_DEFS[cookingJob.foodId];
+    const pct = Math.min(100, Math.max(0, ((cookingJob.total - cookingJob.remaining) / cookingJob.total) * 100));
+
+    cookHudPill.classList.remove("hidden");
+    cookHudText.textContent = `🍳 ${f ? f.name : "Masak"} (${cookingJob.remaining.toFixed(1)}d)`;
+    cookHudFill.style.width = `${pct.toFixed(1)}%`;
+
+    if (activeModal === "cook") {
+      const mFill = document.getElementById("cook-modal-fill");
+      const mTime = document.getElementById("cook-modal-time");
+      if (mFill) mFill.style.width = `${pct.toFixed(1)}%`;
+      if (mTime) mTime.textContent = `${cookingJob.remaining.toFixed(1)} detik tersisa`;
+    }
+
+    if (cookingJob.remaining <= 0) {
+      const doneId = cookingJob.foodId;
+      cookingJob.active = false;
+      cookingJob.foodId = null;
+      cookHudPill.classList.add("hidden");
+      if (doneId && FOOD_DEFS[doneId]) {
+        state.foods[doneId] = (state.foods[doneId] || 0) + 1;
+        AudioFX.upgrade();
+        spawnParticles(player.x, player.y - 16, "#fde047", 14);
+        showToast(`✅ ${FOOD_DEFS[doneId].name} matang! Masuk ke Inventory.`);
+        saveState();
+        updateHUD();
+        if (activeModal === "cook") renderCookModal();
+        if (activeModal === "inventory") renderInventory();
+      }
+    }
+  }
+
   function eatFood(foodId) {
     const def = FOOD_DEFS[foodId];
     if (!def || (state.foods[foodId] || 0) <= 0) return false;
-    if (state.stamina >= MAX_STAMINA && !def.buffSpeed && !def.buffPower) {
-      showToast("Stamina masih penuh!");
+    const healHp = def.hp || 0;
+    const healStam = def.stamina || 0;
+    const needsHp = healHp > 0 && state.hp < MAX_HP;
+    const needsStam = healStam > 0 && state.stamina < MAX_STAMINA;
+    if (!needsHp && !needsStam && !def.buffSpeed && !def.buffPower) {
+      showToast(healHp > 0 && healStam <= 0 ? "HP masih penuh!" : "HP & Stamina masih penuh!");
       return false;
     }
     state.foods[foodId] -= 1;
-    state.stamina = Math.min(MAX_STAMINA, state.stamina + def.stamina);
+    if (healHp > 0) state.hp = Math.min(MAX_HP, state.hp + healHp);
+    if (healStam > 0) state.stamina = Math.min(MAX_STAMINA, state.stamina + healStam);
     if (def.buffSpeed > 0) adv.speedBuffTimer = Math.max(adv.speedBuffTimer, def.buffSpeed);
     if (def.buffPower > 0) adv.powerBuffTimer = Math.max(adv.powerBuffTimer, def.buffPower);
 
     AudioFX.harvest();
-    spawnParticles(player.x, player.y - 14, "#86efac", 14);
-    spawnText(player.x, player.y - 20, `${def.icon} +${def.stamina}⚡`, "#86efac");
-    showToast(`Makan ${def.icon} ${def.name}! Stamina pulih${def.buffSpeed ? " + Buff Aktif!" : "!"}`);
+    spawnParticles(player.x, player.y - 14, healHp > 0 ? "#fb7185" : "#86efac", 14);
+    const parts = [];
+    if (healHp > 0) parts.push(`+${healHp}❤️`);
+    if (healStam > 0) parts.push(`+${healStam}⚡`);
+    spawnText(player.x, player.y - 20, `${def.icon} ${parts.join(" ")}`, healHp > 0 ? "#fda4af" : "#86efac");
+    showToast(`Makan ${def.name}! ${parts.join(" ")}${def.buffSpeed || def.buffPower ? " + Buff Aktif!" : ""}`);
     saveState();
     updateHUD();
     return true;
   }
 
   function quickEatFirstFood() {
-    for (const id of ["berry_pie", "grilled_fish", "veggie_soup", "omelette"]) {
+    const order = state.hp < 55
+      ? ["golden_stew", "herbal_tea", "berry_pie", "veggie_soup", "grilled_fish", "omelette"]
+      : ["berry_pie", "grilled_fish", "veggie_soup", "omelette", "herbal_tea", "golden_stew"];
+    for (const id of order) {
       if ((state.foods[id] || 0) > 0) {
         if (eatFood(id)) return;
       }
@@ -4957,41 +5142,55 @@
   function renderCookModal() {
     cookBodyEl.innerHTML = "";
 
-    // Bagian 1: Ransel Makanan Siap Santap
     const bagHeader = document.createElement("div");
     bagHeader.className = "resource-bar-modal";
-    bagHeader.innerHTML = `<span>⚡ Stamina: <strong>${state.stamina}/${MAX_STAMINA}</strong></span>
-      <span>🎒 Klik <strong>Makan</strong> atau tekan <kbd>Q</kbd> saat bertualang</span>`;
+    bagHeader.innerHTML = `<span>❤️ HP: <strong>${Math.ceil(state.hp)}/${MAX_HP}</strong> · ⚡ Stamina: <strong>${Math.ceil(state.stamina)}/${MAX_STAMINA}</strong></span>
+      <span>🎒 Klik <strong>Makan</strong> atau tekan <kbd>Q</kbd></span>`;
     cookBodyEl.appendChild(bagHeader);
+
+    if (cookingJob.active && FOOD_DEFS[cookingJob.foodId]) {
+      const cf = FOOD_DEFS[cookingJob.foodId];
+      const pct = Math.min(100, Math.max(0, ((cookingJob.total - cookingJob.remaining) / cookingJob.total) * 100));
+      const prog = document.createElement("div");
+      prog.className = "cook-progress-card";
+      prog.innerHTML = `
+        <div class="cook-progress-head">
+          <span>🔥 Sedang memasak ${renderPixelIcon(cf.id, "px-icon-sm", cf.icon, cf.name)} ${cf.name}...</span>
+          <span id="cook-modal-time">${cookingJob.remaining.toFixed(1)} detik tersisa</span>
+        </div>
+        <div class="cook-progress-track">
+          <div id="cook-modal-fill" class="cook-progress-fill" style="width:${pct.toFixed(1)}%"></div>
+        </div>
+      `;
+      cookBodyEl.appendChild(prog);
+    }
 
     Object.values(FOOD_DEFS).forEach((f) => {
       const owned = state.foods[f.id] || 0;
-      const canCook = f.canCook();
+      const canCook = !cookingJob.active && f.canCook();
       const row = document.createElement("div");
       row.className = "list-row";
       row.innerHTML = `
         <div class="list-info">
-          <strong>${f.icon} ${f.name} <span class="tag bonus">Tas: ${owned}</span></strong>
+          <strong style="display:flex;align-items:center;gap:6px;">
+            ${renderPixelIcon(f.id, "px-icon-sm", f.icon, f.name)}
+            <span>${f.name}</span>
+            <span class="tag bonus">Tas: ${owned}</span>
+            ${f.hp >= 45 ? '<span class="tag" style="background:rgba(220,38,38,0.28);color:#fca5a5;">❤️ HEAL HP</span>' : ""}
+          </strong>
           <small>${f.desc}</small>
-          <small style="color:#ffd866;">Resep: ${f.reqText}</small>
+          <small style="color:#ffd866;">Resep: ${f.reqText} · ⏱️ ${f.cookTime || 4} dtk</small>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
           <button class="action-btn secondary btn-eat" ${owned <= 0 ? "disabled" : ""}>🍽️ Makan</button>
-          <button class="action-btn green btn-cook-item" ${!canCook ? "disabled" : ""}>🔥 Masak</button>
+          <button class="action-btn green btn-cook-item" ${!canCook ? "disabled" : ""}>🔥 Masak (${f.cookTime || 4}d)</button>
         </div>
       `;
       row.querySelector(".btn-eat").addEventListener("click", () => {
         if (eatFood(f.id)) renderCookModal();
       });
       row.querySelector(".btn-cook-item").addEventListener("click", () => {
-        if (!f.canCook()) return;
-        f.consume();
-        state.foods[f.id] = (state.foods[f.id] || 0) + 1;
-        AudioFX.upgrade();
-        saveState();
-        updateHUD();
-        renderCookModal();
-        showToast(`Berhasil memasak ${f.icon} ${f.name}!`);
+        startCookingFood(f.id);
       });
       cookBodyEl.appendChild(row);
     });
@@ -6167,14 +6366,15 @@
           m.y = ny;
         }
 
-        // Serang Pemain jika bersentuhan
+        // Serang Pemain jika bersentuhan — mengurangi HP, bukan Stamina!
         const hitDist = m.type === "boss" ? 30 : 20;
         if (dist < hitDist && adv.invulnTimer <= 0) {
           adv.invulnTimer = 0.95;
-          state.stamina = Math.max(0, state.stamina - m.dmg);
+          state.hp = Math.max(0, state.hp - m.dmg);
           AudioFX.hurt();
-          spawnParticles(player.x, player.y - 10, "#ef4444", 12);
-          spawnText(player.x, player.y - 24, `-${m.dmg}⚡`, "#fca5a5");
+          triggerShake(5, 0.16);
+          spawnParticles(player.x, player.y - 10, "#ef4444", 14);
+          spawnText(player.x, player.y - 24, `-${m.dmg}❤️`, "#f87171");
 
           // Dorong pemain sedikit
           if (dist > 0.1) {
@@ -6185,13 +6385,13 @@
           }
           updateHUD();
 
-          if (state.stamina <= 0) {
+          if (state.hp <= 0) {
             const fee = Math.min(40, Math.floor(state.gold * 0.1));
             state.gold -= fee;
-            state.stamina = 35;
+            state.hp = 35;
             saveState();
             updateHUD();
-            leaveMine(`💫 Kamu kehabisan tenaga di tambang! Pak Darma menolongmu pulang (-${fee}G, Bijih aman).`);
+            leaveMine(`💔 HP kamu habis diserang monster! Pak Darma menolongmu pulang (-${fee}G, Bijih aman).`);
             return;
           }
         }
@@ -6782,10 +6982,11 @@
 
     if (itemId === "golden_elixir") {
       state.specialItems.golden_elixir -= 1;
+      state.hp = MAX_HP;
       state.stamina = MAX_STAMINA;
       state.water = getWaterMax();
-      adv.buffs.speed = Math.max(adv.buffs.speed || 0, 120);
-      adv.buffs.power = Math.max(adv.buffs.power || 0, 120);
+      adv.speedBuffTimer = Math.max(adv.speedBuffTimer || 0, 120);
+      adv.powerBuffTimer = Math.max(adv.powerBuffTimer || 0, 120);
       AudioFX.upgrade();
       spawnParticles(player.x, player.y - 16, "#ffd166", 18);
       spawnText(player.x, player.y - 34, "✨ ELIKSIR EMAS!", "#fde047");
@@ -7176,9 +7377,78 @@
   showToast("Selamat datang di Harvest Valley v4! Cek ⚔️ Gua Tambang, 🏗️ Bangun Desa, 🍳 Dapur & 🏆 Lomba!");
 
   let lastTime = performance.now();
+  // =========================================================
+  // PATCH V6: BGM MANAGER (KEBUN vs DUNGEON — CC0 ROYALTY-FREE)
+  // Farm: "Town Theme RPG" by cynicmusic (CC0, OpenGameArt)
+  // Dungeon: "Crystal Cave (song18)" by cynicmusic (CC0, OpenGameArt)
+  // =========================================================
+  const BGMManager = (() => {
+    const tracks = {
+      farm: new Audio("assets/bgm_farm.mp3"),
+      mine: new Audio("assets/bgm_dungeon.mp3"),
+    };
+    tracks.farm.loop = true;
+    tracks.mine.loop = true;
+    tracks.farm.volume = 0.28;
+    tracks.mine.volume = 0.30;
+
+    let enabled = true;
+    let masterMuted = false;
+    let unlocked = false;
+    let activeKey = null;
+
+    function sync(zone) {
+      const target = zone === "mine" ? "mine" : "farm";
+      if (!unlocked || !enabled || masterMuted) {
+        tracks.farm.pause();
+        tracks.mine.pause();
+        activeKey = null;
+        return;
+      }
+      if (activeKey === target && !tracks[target].paused) return;
+      const other = target === "mine" ? "farm" : "mine";
+      tracks[other].pause();
+      tracks[other].currentTime = 0;
+      activeKey = target;
+      tracks[target].play().catch(() => {});
+    }
+
+    function unlock() {
+      if (unlocked) return;
+      unlocked = true;
+      sync(currentZone);
+    }
+
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock, { passive: true });
+
+    const btnBgm = document.getElementById("btn-bgm");
+    if (btnBgm) {
+      btnBgm.addEventListener("click", () => {
+        enabled = !enabled;
+        btnBgm.textContent = enabled ? "🎵" : "🔇";
+        btnBgm.style.opacity = enabled ? "1" : "0.55";
+        sync(currentZone);
+        showToast(enabled ? "🎵 Musik latar (BGM) aktif" : "🔇 Musik latar (BGM) dimatikan");
+      });
+    }
+
+    const btnMuteEl = document.getElementById("btn-mute");
+    if (btnMuteEl) {
+      btnMuteEl.addEventListener("click", () => {
+        masterMuted = btnMuteEl.textContent === "🔇";
+        sync(currentZone);
+      });
+    }
+
+    return { sync };
+  })();
+
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
+    tickCooking(dt);
+    BGMManager.sync(currentZone);
     update(dt);
     render(now / 1000);
     requestAnimationFrame(loop);
