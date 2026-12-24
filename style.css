@@ -1568,3 +1568,69 @@ kbd {
   height: 100%;
   background: linear-gradient(90deg, #f59e0b, #fde047);
 }
+
+/* =========================================================
+   PATCH V7: PWA, MOBILE TOUCH ERGONOMICS & POLISH
+   ========================================================= */
+html, body, button, .dpad button, .touch-action, .touch-mini {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.dpad button, .touch-action, .touch-mini {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-actions-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.touch-mini-row, .touch-main-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.touch-mini {
+  width: 44px;
+  height: 36px;
+  border-radius: 10px;
+  border: 2px solid #8c6438;
+  background: rgba(58, 39, 26, 0.92);
+  color: #fff6e5;
+  font-size: 16px;
+  cursor: pointer;
+}
+.touch-mini:active {
+  transform: scale(0.94);
+}
+.touch-action.touch-attack {
+  width: 64px;
+  background: #e76f51;
+  color: #fff;
+  border-color: #9c3d26;
+}
+.touch-action:active, .dpad button:active {
+  transform: scale(0.93);
+  filter: brightness(1.08);
+}
+
+@media (max-width: 760px) {
+  .hud {
+    padding: 5px 7px;
+    gap: 6px;
+  }
+  .touch-controls {
+    padding: 6px 10px calc(8px + env(safe-area-inset-bottom));
+  }
+  .hotbar {
+    overflow-x: auto;
+    max-width: 100%;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .hotbar::-webkit-scrollbar {
+    display: none;
+  }
+}

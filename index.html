@@ -8,6 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <meta name="theme-color" content="#3a5a40" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Harvest Valley" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -158,9 +164,15 @@
           <button data-dir="right">▶</button>
         </div>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <button id="btn-touch-attack" class="touch-action" style="width:68px;background:#e76f51;color:#fff;border-color:#9c3d26;">⚔️</button>
-        <button id="btn-touch-action" class="touch-action">AKSI</button>
+      <div class="touch-actions-group">
+        <div class="touch-mini-row">
+          <button id="btn-touch-inv" class="touch-mini" title="Inventory">🎒</button>
+          <button id="btn-touch-eat" class="touch-mini" title="Makan Cepat">🍽️</button>
+        </div>
+        <div class="touch-main-row">
+          <button id="btn-touch-attack" class="touch-action touch-attack" title="Tebas">⚔️</button>
+          <button id="btn-touch-action" class="touch-action">AKSI</button>
+        </div>
       </div>
     </div>
   </div>

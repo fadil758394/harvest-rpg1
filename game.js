@@ -234,6 +234,21 @@
         setTimeout(() => tone(1240, 0.06, "sine", 0.05, 580), 40);
       },
       error: () => tone(160, 0.12, "sawtooth", 0.05, 110),
+      footstep: () => {
+        tone(115 + Math.random() * 28, 0.032, "triangle", 0.022, 72);
+      },
+      cluck: () => {
+        tone(540, 0.05, "triangle", 0.045, 760);
+        setTimeout(() => tone(420, 0.06, "triangle", 0.04, 340), 55);
+      },
+      cookStart: () => {
+        tone(310, 0.07, "sawtooth", 0.035, 190);
+        setTimeout(() => tone(240, 0.09, "triangle", 0.035, 160), 65);
+      },
+      cookDone: () => {
+        tone(880, 0.12, "sine", 0.07);
+        setTimeout(() => tone(1174, 0.18, "sine", 0.065), 90);
+      },
       sleep: () => {
         [523, 440, 392, 330].forEach((n, i) => setTimeout(() => tone(n, 0.16, "sine", 0.06), i * 105));
       },
@@ -614,7 +629,7 @@
       state.coop.eggs -= take;
       state.basket.egg = (state.basket.egg || 0) + take;
       updateQuests("collect_egg", take);
-      AudioFX.egg();
+      AudioFX.cluck();
       spawnParticles(wx, wy, "#fef08a", 12);
       spawnText(wx, wy - 12, `+${take} Telur`, "#fef08a");
       showToast(`Mengambil ${take} Telur Segar!`);
@@ -1445,6 +1460,10 @@
     npc_darma: "assets/npc_darma.png",
     npc_merchant: "assets/npc_merchant.png",
     chicken: "assets/chicken.png",
+    tool_hoe: "assets/items/hoe.png",
+    tool_water: "assets/items/water.png",
+    tool_rod: "assets/items/rod.png",
+    tool_sword: "assets/items/sword.png",
     slime: "assets/slime.png",
     boss_slime: "assets/boss_slime.png",
   };
@@ -2119,13 +2138,16 @@
     }
     const heroImg = spriteReady(heroKey) || spriteReady("player");
     if (heroImg) {
-      const tilt = player.moving ? Math.sin(player.walkTimer) * 0.06 : 0;
+      const stepWave = player.moving ? Math.sin(player.walkTimer) : 0;
+      const tilt = player.moving ? stepWave * 0.075 : 0;
+      const squashY = player.moving ? 1 + Math.abs(Math.cos(player.walkTimer)) * 0.055 : 1 + Math.sin(performance.now() * 0.004) * 0.012;
+      const squashX = 1 / Math.sqrt(squashY);
       const drawH = 52;
       const drawW = Math.round(drawH * (heroImg.naturalWidth / heroImg.naturalHeight));
       ctx.save();
       ctx.translate(px, py + 6 - bob);
       ctx.rotate(tilt);
-      ctx.scale(flipX, 1);
+      ctx.scale(flipX * squashX, squashY);
       ctx.drawImage(heroImg, -drawW / 2, -drawH + 6, drawW, drawH);
       ctx.restore();
     } else {
@@ -2161,14 +2183,23 @@
 
     if (player.swingTimer > 0) {
       const tool = HOTBAR_ITEMS[activeToolIndex];
-      ctx.font = "20px sans-serif";
-      ctx.textAlign = "center";
       let ox = 0, oy = 0;
       if (player.facing === "up") oy = -26;
       if (player.facing === "down") oy = 16;
       if (player.facing === "left") ox = -22;
       if (player.facing === "right") ox = 22;
-      ctx.fillText(tool.icon, px + ox, py - 8 + oy);
+      const toolSprite = tool ? spriteReady(`tool_${tool.id}`) : null;
+      if (toolSprite) {
+        ctx.save();
+        ctx.translate(px + ox, py - 10 + oy);
+        ctx.rotate((0.18 - player.swingTimer) * (player.facing === "left" ? -5 : 5));
+        ctx.drawImage(toolSprite, -13, -13, 26, 26);
+        ctx.restore();
+      } else if (tool) {
+        ctx.font = "20px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(tool.icon, px + ox, py - 8 + oy);
+      }
     }
   }
 
@@ -2281,6 +2312,17 @@
       ctx.arc((SHOP.x1 + 1.5) * TILE, SHOP.y1 * TILE + 51, 4, 0, Math.PI * 2);
       ctx.arc((COOP.x1 + 1.5) * TILE, COOP.y1 * TILE + 36, 3.5, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Nuansa cahaya Pagi (hangat) & Sore Keemasan (Golden Hour)
+    if (mins < 8 * 60) {
+      const morningAlpha = ((8 * 60 - mins) / 120) * 0.14;
+      ctx.fillStyle = `rgba(255, 224, 160, ${morningAlpha.toFixed(3)})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else if (mins >= 15.5 * 60 && mins < 18.25 * 60) {
+      const goldenPeak = Math.sin(((mins - 15.5 * 60) / (2.75 * 60)) * Math.PI);
+      ctx.fillStyle = `rgba(255, 160, 72, ${(goldenPeak * 0.18).toFixed(3)})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
     // Kunang-kunang (Fireflies) saat malam cerah
@@ -3415,7 +3457,7 @@
         fishTitleEl.textContent = `🐟 IKAN MENGGIGIT! (${fishing.fish.rarity})`;
         fishHintEl.textContent = "Tekan Spasi / Klik TARIK di zona hijau!";
         btnFishPull.textContent = "🎣 TARIK!";
-        AudioFX.egg();
+        AudioFX.cluck();
         spawnParticles(fishing.bobberX, fishing.bobberY, "#fff", 12);
         spawnText(fishing.bobberX, fishing.bobberY - 18, "❗ GIGIT!", "#ffd866");
       }
@@ -5045,7 +5087,7 @@
     cookingJob.foodId = f.id;
     cookingJob.total = f.cookTime || 4;
     cookingJob.remaining = cookingJob.total;
-    AudioFX.plant();
+    AudioFX.cookStart();
     saveState();
     updateHUD();
     renderCookModal();
@@ -5079,7 +5121,7 @@
       cookHudPill.classList.add("hidden");
       if (doneId && FOOD_DEFS[doneId]) {
         state.foods[doneId] = (state.foods[doneId] || 0) + 1;
-        AudioFX.upgrade();
+        AudioFX.cookDone();
         spawnParticles(player.x, player.y - 16, "#fde047", 14);
         showToast(`✅ ${FOOD_DEFS[doneId].name} matang! Masuk ke Inventory.`);
         saveState();
@@ -7370,6 +7412,48 @@
       else if (!activeModal && !isSleeping) openInventoryModal();
     }
   });
+
+  // =========================================================
+  // PATCH V7: STEP DUST, FOOTSTEP SFX, MOBILE BUTTONS & PWA
+  // =========================================================
+  let stepSfxTimer = 0;
+  let dustTimer = 0;
+  const _v7OrigUpdate = update;
+  update = function (dt) {
+    _v7OrigUpdate(dt);
+    if (isSleeping || activeModal) return;
+    if (player.moving) {
+      stepSfxTimer -= dt;
+      dustTimer -= dt;
+      if (stepSfxTimer <= 0) {
+        stepSfxTimer = 0.28;
+        AudioFX.footstep();
+      }
+      if (dustTimer <= 0) {
+        dustTimer = 0.18;
+        spawnParticles(
+          player.x + (Math.random() - 0.5) * 10,
+          player.y + 6,
+          currentZone === "mine" ? "#9ca3af" : "#e6d5b8",
+          1
+        );
+      }
+    } else {
+      stepSfxTimer = 0.08;
+      dustTimer = 0.05;
+    }
+  };
+
+  const btnTouchInv = document.getElementById("btn-touch-inv");
+  if (btnTouchInv) btnTouchInv.addEventListener("click", () => openInventoryModal());
+  const btnTouchEat = document.getElementById("btn-touch-eat");
+  if (btnTouchEat) btnTouchEat.addEventListener("click", () => quickEatFirstFood());
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
 
   // Start Game Loop
   updateHUD();
