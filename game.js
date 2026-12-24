@@ -9,9 +9,10 @@
   const COLS = 26;
   const ROWS = 18;
   const COW_PASTURE = { x1: 2, x2: 8, y1: 13, y2: 16 };
+  const AUTO_CROP_STATION = { x: 15, y: 7 };
   const CHEESE_STATION = { x: 17, y: 7 };
   const JAM_STATION = { x: 19, y: 7 };
-  const COW_PRICE = 500;
+  const COW_PRICE = 950;
   const MAX_COWS = 3;
   const MAX_STAMINA = 100;
   const MAX_HP = 100;
@@ -68,27 +69,27 @@
   ];
 
   const CROPS = {
-    turnip: { id: "turnip", name: "Wortel", icon: "🥕", cost: 15, sell: 38, days: 2, regrow: false, season: "spring", color: "#f97316" },
-    strawberry: { id: "strawberry", name: "Stroberi", icon: "🍓", cost: 65, sell: 85, days: 5, regrow: true, season: "spring", color: "#ef4444" },
-    corn: { id: "corn", name: "Jagung", icon: "🌽", cost: 40, sell: 90, days: 4, regrow: true, season: "summer", color: "#facc15" },
-    melon: { id: "melon", name: "Melon", icon: "🍈", cost: 85, sell: 235, days: 5, regrow: false, season: "summer", color: "#86efac" },
-    yam: { id: "yam", name: "Ubi Ungu", icon: "🍠", cost: 45, sell: 125, days: 3, regrow: false, season: "autumn", color: "#c084fc" },
-    pumpkin: { id: "pumpkin", name: "Labu Emas", icon: "🎃", cost: 100, sell: 295, days: 6, regrow: false, season: "autumn", color: "#fb923c" },
+    turnip: { id: "turnip", name: "Wortel", icon: "🥕", cost: 20, sell: 32, days: 2, regrow: false, season: "spring", color: "#f97316" },
+    strawberry: { id: "strawberry", name: "Stroberi", icon: "🍓", cost: 95, sell: 68, days: 5, regrow: true, season: "spring", color: "#ef4444" },
+    corn: { id: "corn", name: "Jagung", icon: "🌽", cost: 65, sell: 65, days: 4, regrow: true, season: "summer", color: "#facc15" },
+    melon: { id: "melon", name: "Melon", icon: "🍈", cost: 125, sell: 210, days: 5, regrow: false, season: "summer", color: "#86efac" },
+    yam: { id: "yam", name: "Ubi Ungu", icon: "🍠", cost: 65, sell: 105, days: 3, regrow: false, season: "autumn", color: "#c084fc" },
+    pumpkin: { id: "pumpkin", name: "Labu Emas", icon: "🎃", cost: 155, sell: 265, days: 6, regrow: false, season: "autumn", color: "#fb923c" },
   };
 
   const FISH_POOL = {
-    carp: { id: "carp", name: "Ikan Mas", icon: "🐟", sell: 48, season: null, color: "#60a5fa", rarity: "Biasa", speed: 1.05, zone: 0.28 },
-    catfish: { id: "catfish", name: "Ikan Lele", icon: "🐠", sell: 78, season: null, color: "#34d399", rarity: "Unik", speed: 1.35, zone: 0.22 },
-    bass: { id: "bass", name: "Ikan Nila", icon: "🐡", sell: 118, season: null, color: "#f59e0b", rarity: "Langka", speed: 1.65, zone: 0.18 },
-    koi: { id: "koi", name: "Koi Emas", icon: "🎏", sell: 245, season: null, color: "#fb7185", rarity: "Legendaris", speed: 1.95, zone: 0.14 },
+    carp: { id: "carp", name: "Ikan Mas", icon: "🐟", sell: 34, season: null, color: "#60a5fa", rarity: "Biasa", speed: 1.05, zone: 0.28 },
+    catfish: { id: "catfish", name: "Ikan Lele", icon: "🐠", sell: 56, season: null, color: "#34d399", rarity: "Unik", speed: 1.35, zone: 0.22 },
+    bass: { id: "bass", name: "Ikan Nila", icon: "🐡", sell: 88, season: null, color: "#f59e0b", rarity: "Langka", speed: 1.65, zone: 0.18 },
+    koi: { id: "koi", name: "Koi Emas", icon: "🎏", sell: 185, season: null, color: "#fb7185", rarity: "Legendaris", speed: 1.95, zone: 0.14 },
   };
 
   const ITEMS = {
     ...CROPS,
-    egg: { id: "egg", name: "Telur Segar", icon: "🥚", sell: 55, season: null, color: "#fef3c7" },
-    milk: { id: "milk", name: "Susu Segar", icon: "🥛", sell: 115, season: null, color: "#f8fafc" },
-    cheese: { id: "cheese", name: "Keju Artisan", icon: "🧀", sell: 260, season: null, color: "#facc15" },
-    jam: { id: "jam", name: "Selai Buah Premium", icon: "🫙", sell: 280, season: null, color: "#fb7185" },
+    egg: { id: "egg", name: "Telur Segar", icon: "🥚", sell: 40, season: null, color: "#fef3c7" },
+    milk: { id: "milk", name: "Susu Segar", icon: "🥛", sell: 85, season: null, color: "#f8fafc" },
+    cheese: { id: "cheese", name: "Keju Artisan", icon: "🧀", sell: 195, season: null, color: "#facc15" },
+    jam: { id: "jam", name: "Selai Buah Premium", icon: "🫙", sell: 210, season: null, color: "#fb7185" },
     ...FISH_POOL,
   };
 
@@ -153,23 +154,23 @@
 
   const WATER_CAPS = [12, 24, 40];
   const BASKET_CAPS = [12, 25, 50];
-  const CHICKEN_PRICE = 200;
-  const FEED_PRICE = 10;
+  const CHICKEN_PRICE = 380;
+  const FEED_PRICE = 18;
   const MAX_CHICKENS = 4;
 
   const QUEST_POOL = [
-    { type: "harvest_any", title: "Petani Rajin", desc: "Panen 5 tanaman apa saja", target: 5, rewardGold: 90, rewardPts: 8 },
-    { type: "sell_gold", title: "Hasil Pasar", desc: "Dapatkan 200G dari Shipping Bin", target: 200, rewardGold: 120, rewardPts: 10 },
-    { type: "collect_egg", title: "Peternak Pemula", desc: "Ambil 3 Telur dari Kandang Ayam", target: 3, rewardGold: 140, rewardPts: 10 },
-    { type: "catch_fish", title: "Pemancing Andal", desc: "Tangkap 3 ikan di Kolam", target: 3, rewardGold: 150, rewardPts: 12 },
-    { type: "slay_monster", title: "Penjaga Lembah", desc: "Kalahkan 4 Monster Gua / Hama Kebun", target: 4, rewardGold: 185, rewardPts: 14 },
-    { type: "mine_ore", title: "Penambang Gua", desc: "Tambang 5 batu bijih di Gua Tambang", target: 5, rewardGold: 175, rewardPts: 12 },
-    { type: "harvest_crop", crop: "turnip", title: "Panen Wortel", desc: "Panen 4 Wortel segar", target: 4, rewardGold: 110, rewardPts: 8 },
-    { type: "harvest_crop", crop: "strawberry", title: "Manisnya Stroberi", desc: "Panen 3 Stroberi", target: 3, rewardGold: 160, rewardPts: 12 },
-    { type: "harvest_crop", crop: "corn", title: "Ladang Jagung", desc: "Panen 4 Jagung", target: 4, rewardGold: 170, rewardPts: 12 },
-    { type: "harvest_crop", crop: "pumpkin", title: "Raja Labu", desc: "Panen 2 Labu Emas", target: 2, rewardGold: 260, rewardPts: 15 },
-    { type: "gift_npc", title: "Tetangga Baik", desc: "Beri 2 hadiah untuk Pak Tani", target: 2, rewardGold: 130, rewardPts: 15 },
-    { type: "sell_gold", title: "Juragan Desa", desc: "Dapatkan 600G dari Shipping Bin", target: 600, rewardGold: 280, rewardPts: 15 },
+    { type: "harvest_any", title: "Petani Rajin", desc: "Panen 5 tanaman apa saja", target: 5, rewardGold: 55, rewardPts: 8 },
+    { type: "sell_gold", title: "Hasil Pasar", desc: "Dapatkan 250G dari Shipping Bin", target: 250, rewardGold: 75, rewardPts: 10 },
+    { type: "collect_egg", title: "Peternak Pemula", desc: "Ambil 3 Telur dari Kandang Ayam", target: 3, rewardGold: 85, rewardPts: 10 },
+    { type: "catch_fish", title: "Pemancing Andal", desc: "Tangkap 3 ikan di Kolam", target: 3, rewardGold: 95, rewardPts: 12 },
+    { type: "slay_monster", title: "Penjaga Lembah", desc: "Kalahkan 4 Monster Gua / Hama Kebun", target: 4, rewardGold: 120, rewardPts: 14 },
+    { type: "mine_ore", title: "Penambang Gua", desc: "Tambang 5 batu bijih di Gua Tambang", target: 5, rewardGold: 110, rewardPts: 12 },
+    { type: "harvest_crop", crop: "turnip", title: "Panen Wortel", desc: "Panen 4 Wortel segar", target: 4, rewardGold: 65, rewardPts: 8 },
+    { type: "harvest_crop", crop: "strawberry", title: "Manisnya Stroberi", desc: "Panen 3 Stroberi", target: 3, rewardGold: 95, rewardPts: 12 },
+    { type: "harvest_crop", crop: "corn", title: "Ladang Jagung", desc: "Panen 4 Jagung", target: 4, rewardGold: 105, rewardPts: 12 },
+    { type: "harvest_crop", crop: "pumpkin", title: "Raja Labu", desc: "Panen 2 Labu Emas", target: 2, rewardGold: 165, rewardPts: 15 },
+    { type: "gift_npc", title: "Tetangga Baik", desc: "Beri 2 hadiah untuk Pak Tani", target: 2, rewardGold: 80, rewardPts: 15 },
+    { type: "sell_gold", title: "Juragan Desa", desc: "Dapatkan 800G dari Shipping Bin", target: 800, rewardGold: 180, rewardPts: 15 },
   ];
 
   // =========================
@@ -292,7 +293,7 @@
       day: 1,
       minutes: 360, // 06:00
       weather: "sunny",
-      gold: 180,
+      gold: 100,
       hp: MAX_HP,
       stamina: MAX_STAMINA,
       water: WATER_CAPS[0],
@@ -319,6 +320,7 @@
       gear: { stone_ring: false, wind_boots: false, crit_amulet: false },
       villageDonation: 0,
       fountainRestDay: 0,
+      autoCropper: { owned: false, enabled: true, autoReplant: true, totalHarvested: 0 },
       npc: { points: 0, talkedToday: false, giftedToday: false },
       quests: [
         makeQuestFromIndex(0, 1),
@@ -358,6 +360,7 @@
         combat: { ...base.skills.combat, ...((raw.skills && raw.skills.combat) || {}) },
       },
       gear: { ...base.gear, ...(raw.gear || {}) },
+      autoCropper: { ...base.autoCropper, ...(raw.autoCropper || {}) },
       villageDonation: typeof raw.villageDonation === "number" ? raw.villageDonation : 0,
       fountainRestDay: typeof raw.fountainRestDay === "number" ? raw.fountainRestDay : 0,
       npc: { ...base.npc, ...(raw.npc || {}) },
@@ -425,16 +428,16 @@
     if (!item) return 0;
     const { season, isFestival } = getSeasonInfo();
     let mult = 1;
-    if (item.season && item.season === season.id) mult += 0.3;
-    if (isFestival) mult += 0.5;
-    if (state.goldenCharmDay === state.day) mult += 0.75;
-    if ((state.villageDonation || 0) >= 1000) mult += 0.10;
+    if (item.season && item.season === season.id) mult += 0.2;
+    if (isFestival) mult += 0.35;
+    if (state.goldenCharmDay === state.day) mult += 0.45;
+    if ((state.villageDonation || 0) >= 2500) mult += 0.12;
     if (FISH_POOL[itemId]) {
       const fLv = (state.skills && state.skills.fishing && state.skills.fishing.lv) || 1;
-      mult += (fLv - 1) * 0.10;
+      mult += (fLv - 1) * 0.06;
     } else {
       const fmLv = (state.skills && state.skills.farming && state.skills.farming.lv) || 1;
-      mult += (fmLv - 1) * 0.08;
+      mult += (fmLv - 1) * 0.05;
     }
     return Math.round(item.sell * mult);
   }
@@ -581,6 +584,8 @@
   }
 
   function isSolidTile(tx, ty) {
+    if (currentZone === "farm" && tx === COLS - 1 && (ty === 4 || ty === 5)) return false;
+    if (currentZone === "farm" && (tx === 8 || tx === 9) && ty === 2) return false;
     if (tx <= 0 || tx >= COLS - 1 || ty <= 0 || ty >= ROWS - 1) return true;
     if (currentZone === "mine") {
       return zoneHooks.isSolidMine ? zoneHooks.isSolidMine(tx, ty) : false;
@@ -1149,7 +1154,7 @@
           name: "Upgrade Cangkul",
           lv: state.upgrades.hoe,
           max: 3,
-          costs: [0, 250, 600],
+          costs: [0, 480, 1250],
           descs: ["1 petak", "Area 1×3 ke depan (hemat waktu)", "Area 3×3 sekaligus!"],
         },
         {
@@ -1158,7 +1163,7 @@
           name: "Upgrade Penyiram",
           lv: state.upgrades.water,
           max: 3,
-          costs: [0, 250, 600],
+          costs: [0, 480, 1250],
           descs: ["1 petak, 12 air", "Area 1×3, kapasitas 24 air", "Area 3×3, kapasitas 40 air!"],
         },
         {
@@ -1167,7 +1172,7 @@
           name: "Upgrade Keranjang",
           lv: state.upgrades.basket,
           max: 3,
-          costs: [0, 200, 500],
+          costs: [0, 400, 1050],
           descs: ["12 item", "Kapasitas 25 item panen", "Kapasitas 50 item panen!"],
         },
         {
@@ -1176,7 +1181,7 @@
           name: "Perluas Lahan Kebun",
           lv: state.upgrades.farm,
           max: 1,
-          costs: [350],
+          costs: [850],
           descs: ["Buka 18 petak baru (total 50 petak kebun!)"],
         },
       ];
@@ -1548,6 +1553,17 @@
     bakery: "assets/bakery.png",
     smithy: "assets/smithy.png",
     fountain: "assets/fountain.png",
+    npc_sari_right: "assets/npc_sari_right.png",
+    npc_sari_left: "assets/npc_sari_left.png",
+    npc_bima_right: "assets/npc_bima_right.png",
+    npc_bima_left: "assets/npc_bima_left.png",
+    npc_lani_right: "assets/npc_lani_right.png",
+    npc_lani_left: "assets/npc_lani_left.png",
+    cheese_press: "assets/cheese_press.png",
+    jam_maker: "assets/jam_maker.png",
+    auto_cropper: "assets/auto_cropper.png",
+    notice_board: "assets/notice_board.png",
+    statue: "assets/statue.png",
   };
   const SPRITES = {};
   for (const [k, src] of Object.entries(SPRITE_MANIFEST)) {
@@ -1989,15 +2005,23 @@
     }
     drawWorldLabel(bx + 24, by - 2, "💰 JUAL");
 
-    // 3. Papan Misi (Kayu berdetail)
+    // 3. Papan Misi (Sprite Pixel Art)
     const qx = QUEST_BOARD.x * TILE;
     const qy = QUEST_BOARD.y * TILE;
     ctx.fillStyle = "rgba(15, 22, 12, 0.24)";
     ctx.beginPath();
     ctx.ellipse(qx + 24, qy + 43, 18, 6, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#5c3a21";
-    ctx.fillRect(qx + 10, qy + 26, 6, 18);
+    const qbImg = spriteReady("notice_board");
+    if (qbImg) {
+      const qH = 54;
+      const qW = Math.round(qH * (qbImg.naturalWidth / qbImg.naturalHeight));
+      ctx.drawImage(qbImg, qx + 24 - qW / 2, qy + 44 - qH, qW, qH);
+    } else {
+      ctx.fillStyle = "#5c3a21";
+      ctx.fillRect(qx + 10, qy + 26, 6, 18);
+    }
+    if (false) {
     ctx.fillRect(qx + 32, qy + 26, 6, 18);
     ctx.fillStyle = "#8a562d";
     ctx.beginPath();
@@ -2012,6 +2036,7 @@
     ctx.fillStyle = "#d94f3d";
     ctx.fillRect(qx + 14, qy + 8, 3, 3);
     ctx.fillRect(qx + 30, qy + 10, 3, 3);
+        }
     drawWorldLabel(qx + 24, qy - 2, "📋 MISI");
     if (hasClaimableQuest()) {
       const bounce = Math.sin(timeSec * 6) * 3;
@@ -4642,8 +4667,8 @@
       id: "sprinkler",
       name: "Sprinkler Otomatis 3×3",
       icon: "💦",
-      gold: 110,
-      ores: { copper: 2 },
+      gold: 260,
+      ores: { copper: 4 },
       onFarmPlotOnly: true,
       solid: false,
       desc: "Pasang di petak kebun: otomatis menyiram 3×3 petak tiap pagi!",
@@ -4652,8 +4677,8 @@
       id: "scarecrow",
       name: "Orang-orangan Sawah",
       icon: "🎃",
-      gold: 80,
-      ores: { copper: 1 },
+      gold: 190,
+      ores: { copper: 2 },
       onFarmPlotOnly: false,
       solid: false,
       desc: "Otomatis mengusir Gagak Pencuri dalam radius 4.5 petak (+12G).",
@@ -4683,8 +4708,8 @@
   const SWORD_TIERS = [
     null,
     { lv: 1, name: "Pedang & Beliung Besi", dmg: 18, range: 1.45 },
-    { lv: 2, name: "Pedang Tembaga Tempa", dmg: 32, range: 1.6, gold: 160, ores: { copper: 3 } },
-    { lv: 3, name: "Pedang Kristal Bintang", dmg: 54, range: 1.85, gold: 360, ores: { gold_ore: 3, crystal: 2 } },
+    { lv: 2, name: "Pedang Tembaga Tempa", dmg: 32, range: 1.6, gold: 350, ores: { copper: 5 } },
+    { lv: 3, name: "Pedang Kristal Bintang", dmg: 54, range: 1.85, gold: 850, ores: { gold_ore: 6, crystal: 4 } },
   ];
 
   const adv = {
@@ -5477,27 +5502,58 @@
     });
     buildBodyEl.appendChild(disRow);
 
-    // 3. Tempa Aksesori & Gear Dungeon
+    // 3. Proyek End-Game: Mesin Crop Otomatis
+    const acOwned = !!(state.autoCropper && state.autoCropper.owned);
+    const acCostGold = 3500;
+    const acCostOres = { copper: 12, gold_ore: 8, crystal: 6 };
+    const canBuildAC = !acOwned && state.gold >= acCostGold && hasOres(acCostOres);
+    const acRow = document.createElement("div");
+    acRow.className = "list-row";
+    acRow.style.borderColor = "#10b981";
+    acRow.innerHTML = `
+      <div class="list-info">
+        <strong>🤖 Mesin Crop Otomatis <span class="tag" style="background:#065f46;color:#a7f3d0;">END-GAME</span></strong>
+        <small>Otomatis mencangkul, menyiram seluruh kebun, memanen tanaman matang (jual otomatis bila keranjang penuh), &amp; menanam ulang benih musiman!</small>
+        <small style="color:#ffd866;">${acOwned ? "✅ Sudah terpasang di Kebun (dekat Mesin Keju)!" : `Biaya: ${formatOreCost(acCostGold, acCostOres)}`}</small>
+      </div>
+      <button class="action-btn green" ${acOwned || !canBuildAC ? "disabled" : ""}>${acOwned ? "TERPASANG" : "🤖 Bangun"}</button>
+    `;
+    if (!acOwned) {
+      acRow.querySelector("button").addEventListener("click", () => {
+        if (state.gold < acCostGold || !hasOres(acCostOres)) return;
+        state.gold -= acCostGold;
+        spendOres(acCostOres);
+        state.autoCropper = { owned: true, enabled: true, autoReplant: true, totalHarvested: 0 };
+        AudioFX.upgrade();
+        saveState();
+        updateHUD();
+        renderBuildModal();
+        showToast("🤖 Mesin Crop Otomatis selesai dibangun di kebunmu! Cek di sebelah Mesin Keju.");
+      });
+    }
+    buildBodyEl.appendChild(acRow);
+
+    // 4. Tempa Aksesori & Gear Dungeon
     const gearDefs = [
       {
         id: "stone_ring",
         name: "Cincin Pelindung Batu",
-        gold: 220,
-        ores: { copper: 3, gold_ore: 1 },
+        gold: 480,
+        ores: { copper: 5, gold_ore: 2 },
         desc: "Mengurangi damage serangan monster gua sebesar -30% permanen.",
       },
       {
         id: "wind_boots",
         name: "Sepatu Angin Lembah",
-        gold: 280,
-        ores: { gold_ore: 2, crystal: 1 },
+        gold: 650,
+        ores: { gold_ore: 4, crystal: 2 },
         desc: "Meningkatkan kecepatan berjalan & lari di kebun maupun gua +25% permanen.",
       },
       {
         id: "crit_amulet",
         name: "Jimat Crit Kristal",
-        gold: 360,
-        ores: { gold_ore: 3, crystal: 2 },
+        gold: 880,
+        ores: { gold_ore: 6, crystal: 4 },
         desc: "Peluang Critical Hit +25% (1,8× DMG) & +20 Max HP permanen!",
       },
     ];
@@ -7883,42 +7939,80 @@
       : `🐄 PADANG SAPI (${state.barn.cows || 0}/${MAX_COWS})`;
     drawWorldLabel(px + pw / 2, py - 4, pastureLabel, state.barn.milk > 0 ? "rgba(37, 99, 235, 0.92)" : "rgba(66, 44, 24, 0.9)");
 
-    // 2. Stasiun Mesin Olahan (Pembuat Keju & Mesin Selai)
+    // 2. Stasiun Mesin Olahan (Pembuat Keju & Mesin Selai — Sprite Pixel Art)
     const stations = [
-      { spot: CHEESE_STATION, kind: "cheese", icon: "🧀", title: "MESIN KEJU", col: "#ca8a04" },
-      { spot: JAM_STATION, kind: "jam", icon: "🫙", title: "MESIN SELAI", col: "#be185d" },
+      { spot: CHEESE_STATION, kind: "cheese", sprite: "cheese_press", icon: "🧀", title: "MESIN KEJU", col: "#ca8a04" },
+      { spot: JAM_STATION, kind: "jam", sprite: "jam_maker", icon: "🫙", title: "MESIN SELAI", col: "#be185d" },
     ];
     for (const st of stations) {
       const sx = st.spot.x * TILE;
       const sy = st.spot.y * TILE;
       const job = artisanJobs[st.kind];
+      const wobble = job.active ? Math.sin(timeSec * 16) * 1.5 : 0;
+      const scaleY = job.active ? 1 + Math.sin(timeSec * 16) * 0.04 : 1;
       ctx.fillStyle = "rgba(0,0,0,0.26)";
       ctx.beginPath();
-      ctx.ellipse(sx + 24, sy + 40, 18, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx + 24, sy + 42, 20, 7, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#6b4226";
-      ctx.fillRect(sx + 8, sy + 12, 32, 28);
-      ctx.fillStyle = st.col;
-      ctx.fillRect(sx + 11, sy + 15, 26, 12);
-      ctx.strokeStyle = "#2b1d14";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(sx + 8, sy + 12, 32, 28);
-      ctx.font = "18px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(st.icon, sx + 24, sy + 31);
+      const stImg = spriteReady(st.sprite);
+      if (stImg) {
+        const sH = 50;
+        const sW = Math.round(sH * (stImg.naturalWidth / stImg.naturalHeight));
+        ctx.save();
+        ctx.translate(sx + 24 + wobble, sy + 44);
+        ctx.scale(1, scaleY);
+        ctx.drawImage(stImg, -sW / 2, -sH, sW, sH);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = "#6b4226";
+        ctx.fillRect(sx + 8, sy + 12, 32, 28);
+        ctx.fillStyle = st.col;
+        ctx.fillRect(sx + 11, sy + 15, 26, 12);
+      }
 
       if (job.active) {
         const pct = (job.total - job.remaining) / job.total;
         ctx.fillStyle = "#111827";
-        ctx.fillRect(sx + 4, sy + 2, 40, 6);
+        ctx.fillRect(sx + 4, sy - 6, 40, 6);
         ctx.fillStyle = "#fde047";
-        ctx.fillRect(sx + 4, sy + 2, 40 * pct, 6);
-        drawWorldLabel(sx + 24, sy - 8, `⏱️ ${job.remaining.toFixed(1)}d`, "rgba(120, 53, 15, 0.94)");
+        ctx.fillRect(sx + 4, sy - 6, 40 * pct, 6);
+        drawWorldLabel(sx + 24, sy - 14, `⏱️ ${job.remaining.toFixed(1)}d`, "rgba(120, 53, 15, 0.94)");
       } else if (job.ready) {
-        drawWorldLabel(sx + 24, sy - 6, `${st.icon} AMBIL!`, "rgba(22, 163, 74, 0.95)");
+        drawWorldLabel(sx + 24, sy - 10, `${st.icon} AMBIL!`, "rgba(22, 163, 74, 0.95)");
       } else {
-        drawWorldLabel(sx + 24, sy - 6, st.title, "rgba(56, 36, 22, 0.88)");
+        drawWorldLabel(sx + 24, sy - 10, st.title, "rgba(56, 36, 22, 0.88)");
       }
+    }
+
+    // 3. Mesin Crop Otomatis (End-Game) di Kebun
+    if (state.autoCropper && state.autoCropper.owned) {
+      const ax = AUTO_CROP_STATION.x * TILE;
+      const ay = AUTO_CROP_STATION.y * TILE;
+      const active = !!state.autoCropper.enabled;
+      const pulse = active ? Math.sin(timeSec * 8) * 1.4 : 0;
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.beginPath();
+      ctx.ellipse(ax + 24, ay + 43, 22, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const acImg = spriteReady("auto_cropper");
+      if (acImg) {
+        const aH = 58;
+        const aW = Math.round(aH * (acImg.naturalWidth / acImg.naturalHeight));
+        ctx.drawImage(acImg, ax + 24 - aW / 2, ay + 46 - aH + pulse, aW, aH);
+      }
+      if (active) {
+        const glowA = 0.25 + 0.25 * Math.sin(timeSec * 5);
+        ctx.fillStyle = `rgba(52, 211, 153, ${glowA.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(ax + 24, ay + 6 + pulse, 11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      drawWorldLabel(
+        ax + 24,
+        ay - 14,
+        active ? "🤖 AUTO-CROP: ON" : "🤖 AUTO-CROP: OFF",
+        active ? "rgba(6, 95, 70, 0.95)" : "rgba(71, 85, 105, 0.92)"
+      );
     }
   };
 
@@ -7933,9 +8027,9 @@
     });
 
     const skillsMeta = [
-      { id: "farming", icon: "🌾", name: "Farming", bonus: (lv) => `+${(lv - 1) * 8}% harga jual panen & ternak` },
+      { id: "farming", icon: "🌾", name: "Farming", bonus: (lv) => `+${(lv - 1) * 5}% harga jual panen & ternak` },
       { id: "mining", icon: "⛏️", name: "Mining", bonus: (lv) => `+${(lv - 1) * 12}% damage menambang batu` },
-      { id: "fishing", icon: "🎣", name: "Fishing", bonus: (lv) => `+${(lv - 1) * 10}% harga jual ikan` },
+      { id: "fishing", icon: "🎣", name: "Fishing", bonus: (lv) => `+${(lv - 1) * 6}% harga jual ikan` },
       { id: "combat", icon: "⚔️", name: "Combat", bonus: (lv) => `+${(lv - 1) * 15}% DMG pedang & +${(lv - 1) * 6}% Crit` },
     ];
 
@@ -8075,10 +8169,10 @@
 
   function openBakeryModal() {
     const menu = [
-      { id: "herbal_tea", name: "Teh Herbal Madu", cost: 65, desc: "❤️ +45 HP & +20⚡ Stamina" },
-      { id: "omelette", name: "Telur Dadar Hangat", cost: 50, desc: "⚡ +45 Stamina" },
-      { id: "berry_pie", name: "Pai Spesial Lembah", cost: 135, desc: "+100⚡ Penuh + +20❤️ HP + Buff 60 dtk" },
-      { id: "golden_stew", name: "Semur Labu Spesial", cost: 185, desc: "❤️ +100 HP Penuh + +40⚡ Stamina + Tebas Kuat" },
+      { id: "herbal_tea", name: "Teh Herbal Madu", cost: 95, desc: "❤️ +45 HP & +20⚡ Stamina" },
+      { id: "omelette", name: "Telur Dadar Hangat", cost: 75, desc: "⚡ +45 Stamina" },
+      { id: "berry_pie", name: "Pai Spesial Lembah", cost: 195, desc: "+100⚡ Penuh + +20❤️ HP + Buff 60 dtk" },
+      { id: "golden_stew", name: "Semur Labu Spesial", cost: 260, desc: "❤️ +100 HP Penuh + +40⚡ Stamina + Tebas Kuat" },
     ];
     const choices = menu.map((m) => ({
       label: `${m.name} (${m.cost}G) — ${m.desc}`,
@@ -8100,11 +8194,11 @@
 
   function openDonationModal() {
     const donated = state.villageDonation || 0;
-    const goal = 1000;
+    const goal = 2500;
     const unlocked = donated >= goal;
     const choices = [];
     if (!unlocked) {
-      [100, 250].forEach((amt) => {
+      [150, 500].forEach((amt) => {
         choices.push({
           label: `💰 Donasi ${amt}G untuk Alun-Alun Desa`,
           cls: "green",
@@ -8116,7 +8210,7 @@
             saveState();
             updateHUD();
             if (state.villageDonation >= goal) {
-              showToast("🎉 Target 1.000G tercapai! Alun-alun meriah & harga jual +10% permanen!");
+              showToast("🎉 Target 2.500G tercapai! Alun-alun meriah & harga jual +12% permanen!");
             } else {
               showToast(`Terima kasih! Total donasi desa: ${state.villageDonation}/${goal}G.`);
             }
@@ -8127,8 +8221,8 @@
     }
     choices.push({ label: "Tutup", onClick: closeModals });
     const msg = unlocked
-      ? `🎉 Target Desa Tercapai (${donated}/${goal}G)! Berkat dukunganmu, semua hasil kebun & ikan mendapat bonus harga jual +10% permanen!`
-      : `Progress Renovasi Alun-Alun Desa: ${donated}/${goal}G. Saat tercapai, desa akan dihias meriah dan harga jual seluruh hasil panen naik +10% permanen!`;
+      ? `🎉 Target Desa Tercapai (${donated}/${goal}G)! Berkat dukunganmu, semua hasil kebun & ikan mendapat bonus harga jual +12% permanen!`
+      : `Progress Renovasi Alun-Alun Desa: ${donated}/${goal}G. Saat tercapai, patung desa berkilau emas dan harga jual seluruh hasil panen naik +12% permanen!`;
     openDialogue("🏆 Patung & Donasi Desa", msg, choices);
   }
 
@@ -8142,21 +8236,67 @@
     openDialogue("📋 Papan Berita Desa", msg, [{ label: "Tutup", onClick: closeModals }]);
   }
 
-  function openVillagerDialogue(npc) {
-    if (npc.id === "sari") return openBakeryModal();
-    if (npc.id === "bima") {
-      return openDialogue("⚒️ Pandai Besi Bima", "Mau menempa pedang baru atau aksesori dungeon dari bijih gua?", [
-        { label: "⚒️ Buka Bengkel Tempa", cls: "green", onClick: () => openBuildModal() },
+  const villagerTalkIdx = { sari: 0, bima: 0, lani: 0 };
+
+  function openVillagerDialogue(npc, chatStep = null) {
+    // Pause NPC & hadapkan ke pemain saat diajak bicara
+    npc.waitTimer = 4.5;
+    npc.talkFacing = Math.abs(player.x - npc.x) > 22 ? (player.x < npc.x ? "left" : "right") : "down";
+    const { season, isFestival } = getSeasonInfo();
+    const donatedGoal = (state.villageDonation || 0) >= 2500;
+    const hasAutoCrop = !!(state.autoCropper && state.autoCropper.owned);
+
+    if (npc.id === "sari") {
+      const lines = [
+        isFestival
+          ? `Selamat ${season.festivalName}! Hari ini ovenku kerja lembur, aromanya sampai ke gerbang kebunmu ya?`
+          : `Halo! Baru pulang dari kebun ya? Roti dan Teh Herbal di kedai baru saja matang, cocok banget buat bekal ke Gua Tambang!`,
+        `Rahasia Semur Labu Spesialku? Labu Emas segar ditambah sedikit madu lembah—bisa langsung memulihkan seluruh HP kamu!`,
+        donatedGoal
+          ? `Sejak alun-alun desa direnovasi berkat donasimu, makin banyak pengunjung mampir ke kedai. Terima kasih banyak ya!`
+          : `Kalau kamu lagi butuh stamina ekstra tapi malas memasak di rumah, mampir aja ke Kedaiku kapan saja.`,
+        `Tips dari koki: susu dari sapi perah kalau diolah dulu di Mesin Keju harganya jauh lebih tinggi lho!`,
+      ];
+      const idx = chatStep !== null ? chatStep % lines.length : (villagerTalkIdx.sari++ % lines.length);
+      return openDialogue("🍞 Bu Sari — Koki Kedai", lines[idx], [
+        { label: "🍞 Belanja di Kedai", cls: "green", onClick: () => openBakeryModal() },
+        { label: "💬 Ngobrol Lagi", onClick: () => openVillagerDialogue(npc, idx + 1) },
         { label: "Tutup", onClick: closeModals },
       ]);
     }
-    const { season } = getSeasonInfo();
-    const tips = [
-      `Air mancur di tengah desa sejuk sekali—klik untuk istirahat sebentar (+15 HP & +20 Stamina, 1× sehari).`,
-      `Kalau donasi alun-alun mencapai 1.000G, harga jual di seluruh lembah naik +10% selamanya!`,
-      `Di musim ${season.name} begini, jangan lupa cek papan berita buat lihat jadwal festival.`,
+
+    if (npc.id === "bima") {
+      const lines = [
+        hasAutoCrop
+          ? `Karya terbaikku—Mesin Crop Otomatis—sudah beroperasi di kebunmu! Rasanya bangga banget melihat teknologi lembah maju pesat.`
+          : `Yo! Kalau kamu sudah mengumpulkan banyak emas dan kristal dari Gua Tambang, aku punya cetak biru Mesin Crop Otomatis untuk kebunmu!`,
+        `Hati-hati di Lantai 6 Gua Tambang ya! Golem Obsidian itu kulitnya keras—pastikan bawa Cincin Batu atau Pedang Kristal Bintang.`,
+        `Harga bijih dan bahan tempa memang makin mahal belakangan ini, tapi senjata yang kutempa dijamin awet seumur hidup!`,
+        `Kalau mau aksesori penambah kecepatan lari, Sepatu Angin Lembah bakal bikin perjalanan kebun-desa terasa kilat.`,
+      ];
+      const idx = chatStep !== null ? chatStep % lines.length : (villagerTalkIdx.bima++ % lines.length);
+      return openDialogue("⚒️ Pandai Besi Bima", lines[idx], [
+        { label: "⚒️ Buka Bengkel Tempa & Mesin", cls: "green", onClick: () => openBuildModal() },
+        { label: "💬 Ngobrol Lagi", onClick: () => openVillagerDialogue(npc, idx + 1) },
+        { label: "Tutup", onClick: closeModals },
+      ]);
+    }
+
+    const lines = [
+      `Dengarkan gemericik air mancur di tengah alun-alun itu... duduk sebentar di sana bikin tubuh segar (+15 HP & +20 Stamina, 1× sehari).`,
+      donatedGoal
+        ? `Patung Panen desa kita akhirnya berkilau emas lagi! Dulu kakekmu juga sering bercerita tentang masa kejayaan Lembah ini.`
+        : `Kalau donasi Patung Desa mencapai 2.500G, seluruh pedagang lembah sepakat menaikkan harga beli hasil panenmu +12% selamanya!`,
+      `Di musim ${season.name} seperti sekarang, cek Papan Berita secara rutin biar tidak ketinggalan Festival & jadwal Pedagang Keliling Raka.`,
+      hasAutoCrop
+        ? `Wah, kebunmu sekarang sudah canggih pakai mesin otomatis ya! Jangan lupa tetap menikmati udara pagi di desa, Nak.`
+        : `Pelan-pelan saja membangun kebunnya, Nak. Tani, ternak, memancing, dan menambang—semua keahlianmu akan terbayar manis nanti.`,
     ];
-    openDialogue("👵 Nenek Lani", tips[state.day % tips.length], [{ label: "Tutup", onClick: closeModals }]);
+    const idx = chatStep !== null ? chatStep % lines.length : (villagerTalkIdx.lani++ % lines.length);
+    openDialogue("👵 Nenek Lani — Tetua Desa", lines[idx], [
+      { label: "💬 Ngobrol Lagi", cls: "green", onClick: () => openVillagerDialogue(npc, idx + 1) },
+      { label: "Tutup", onClick: closeModals },
+    ]);
   }
 
   function isSolidVillage(tx, ty) {
@@ -8270,7 +8410,7 @@
   // Renderer penuh Desa Lembah
   zoneHooks.renderVillage = function (timeSec) {
     const { season } = getSeasonInfo();
-    const donatedGoal = (state.villageDonation || 0) >= 1000;
+    const donatedGoal = (state.villageDonation || 0) >= 2500;
 
     // 1. Rumput musiman
     for (let y = 0; y < VILLAGE_ROWS; y++) {
@@ -8328,77 +8468,140 @@
     drawVBuilding(V_HOUSE2, houseImg, "🏡 RUMAH WARGA", "rgba(58, 42, 28, 0.88)");
     drawVBuilding(V_HOUSE3, houseImg, "🏡 RUMAH WARGA", "rgba(58, 42, 28, 0.88)");
 
-    // 5. Air Mancur Alun-Alun Tengah (Sprite Pixel Art + Riak Air)
+    // 5. Air Mancur Alun-Alun Tengah (Sprite Pixel Art + Animasi Air Mengalir)
     const fx = V_FOUNTAIN.x1 * TILE;
     const fy = V_FOUNTAIN.y1 * TILE;
     const fw = 3 * TILE;
     const fh = 3 * TILE;
+    const fcx = fx + fw / 2;
+    const fcy = fy + fh / 2;
     const fImg = spriteReady("fountain");
     if (fImg) {
       const fSize = 136;
       const fW = Math.round(fSize * (fImg.naturalWidth / fImg.naturalHeight));
-      ctx.drawImage(fImg, fx + (fw - fW) / 2, fy + (fh - fSize) / 2 - 4, fW, fSize);
-      const shimmer = 0.25 + 0.35 * Math.sin(timeSec * 4);
-      ctx.strokeStyle = `rgba(224, 242, 254, ${shimmer.toFixed(2)})`;
-      ctx.lineWidth = 2;
+      ctx.drawImage(fImg, fcx - fW / 2, fcy - fSize / 2 - 4, fW, fSize);
+
+      // Animasi air mancur mengalir dari puncak -> tingkat tengah -> kolam bawah
+      for (let i = 0; i < 6; i++) {
+        const t = (timeSec * 1.9 + i / 6) % 1;
+        // Pancaran puncak kiri & kanan
+        for (const side of [-1, 1]) {
+          const px1 = fcx + side * (2 + t * 14);
+          const py1 = fcy - 44 - Math.sin(t * Math.PI) * 9 + t * 16;
+          ctx.fillStyle = i % 2 === 0 ? "rgba(224, 242, 254, 0.92)" : "rgba(125, 211, 252, 0.88)";
+          ctx.fillRect(Math.round(px1), Math.round(py1), 3, 3);
+
+          // Air terjun dari mangkuk tengah ke kolam bawah
+          const px2 = fcx + side * (16 + t * 11);
+          const py2 = fcy - 14 + t * t * 30;
+          ctx.fillStyle = i % 2 === 0 ? "rgba(186, 230, 253, 0.9)" : "rgba(240, 249, 255, 0.92)";
+          ctx.fillRect(Math.round(px2), Math.round(py2), 3, 4);
+        }
+        // Percikan jatuh di tengah depan
+        const pyMid = fcy - 12 + t * t * 28;
+        ctx.fillStyle = "rgba(224, 242, 254, 0.85)";
+        ctx.fillRect(Math.round(fcx - 1 + Math.sin(timeSec * 8 + i) * 3), Math.round(pyMid), 3, 3);
+      }
+
+      // Riak air konsentris & buih di permukaan kolam
+      for (let r = 0; r < 2; r++) {
+        const rp = (timeSec * 0.9 + r * 0.5) % 1;
+        const alpha = (1 - rp) * 0.65;
+        ctx.strokeStyle = `rgba(224, 242, 254, ${alpha.toFixed(2)})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(fcx, fcy + 16, 12 + rp * 32, 6 + rp * 15, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Buih percikan di titik jatuh air
+      const splashR = 3 + Math.sin(timeSec * 12) * 1.2;
+      ctx.fillStyle = "rgba(240, 249, 255, 0.78)";
       ctx.beginPath();
-      ctx.ellipse(fx + fw / 2, fy + fh / 2 + 12, 16 + Math.sin(timeSec * 3.5) * 6, 8 + Math.sin(timeSec * 3.5) * 3, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.arc(fcx - 27, fcy + 16, splashR, 0, Math.PI * 2);
+      ctx.arc(fcx + 27, fcy + 16, splashR, 0, Math.PI * 2);
+      ctx.fill();
     } else {
       ctx.fillStyle = "#64748b";
       ctx.beginPath();
-      ctx.ellipse(fx + fw / 2, fy + fh / 2, 54, 42, 0, 0, Math.PI * 2);
+      ctx.ellipse(fcx, fcy, 54, 42, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#38bdf8";
       ctx.beginPath();
-      ctx.ellipse(fx + fw / 2, fy + fh / 2, 44, 33, 0, 0, Math.PI * 2);
+      ctx.ellipse(fcx, fcy, 44, 33, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     if (donatedGoal) {
-      drawWorldLabel(fx + fw / 2, fy - 10, "✨ ALUN-ALUN MERIAH (+10% JUAL)", "rgba(202, 138, 4, 0.94)");
+      drawWorldLabel(fcx, fy - 10, "✨ ALUN-ALUN MERIAH (+12% JUAL)", "rgba(202, 138, 4, 0.94)");
     } else {
-      drawWorldLabel(fx + fw / 2, fy - 10, "⛲ AIR MANCUR (ISTIRAHAT)", "rgba(2, 132, 199, 0.92)");
+      drawWorldLabel(fcx, fy - 10, "⛲ AIR MANCUR (ISTIRAHAT)", "rgba(2, 132, 199, 0.92)");
     }
 
-    // 6. Papan Berita & Patung Donasi Desa
+    // 6. Papan Berita & Patung Donasi Desa (Sprite Pixel Art)
     const nx = V_NEWS_BOARD.x * TILE;
     const ny = V_NEWS_BOARD.y * TILE;
-    ctx.fillStyle = "#6b4226";
-    ctx.fillRect(nx + 10, ny + 8, 28, 30);
-    ctx.fillStyle = "#fef3c7";
-    ctx.fillRect(nx + 14, ny + 12, 20, 16);
-    drawWorldLabel(nx + 24, ny - 2, "📋 BERITA", "rgba(92, 58, 30, 0.92)");
+    ctx.fillStyle = "rgba(0,0,0,0.24)";
+    ctx.beginPath();
+    ctx.ellipse(nx + 24, ny + 43, 18, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const nbImg = spriteReady("notice_board");
+    if (nbImg) {
+      const nbH = 54;
+      const nbW = Math.round(nbH * (nbImg.naturalWidth / nbImg.naturalHeight));
+      ctx.drawImage(nbImg, nx + 24 - nbW / 2, ny + 44 - nbH, nbW, nbH);
+    } else {
+      ctx.fillStyle = "#6b4226";
+      ctx.fillRect(nx + 10, ny + 8, 28, 30);
+    }
+    drawWorldLabel(nx + 24, ny - 10, "📋 BERITA", "rgba(92, 58, 30, 0.92)");
 
     const dx = V_DONATION_STATUE.x * TILE;
     const dy = V_DONATION_STATUE.y * TILE;
-    ctx.fillStyle = donatedGoal ? "#eab308" : "#94a3b8";
-    ctx.fillRect(dx + 12, dy + 6, 24, 34);
-    ctx.fillStyle = donatedGoal ? "#fde047" : "#cbd5e1";
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
     ctx.beginPath();
-    ctx.arc(dx + 24, dy + 10, 10, 0, Math.PI * 2);
+    ctx.ellipse(dx + 24, dy + 44, 20, 7, 0, 0, Math.PI * 2);
     ctx.fill();
-    drawWorldLabel(dx + 24, dy - 6, donatedGoal ? "🏆 TERCAPAI!" : `🏆 DONASI (${state.villageDonation || 0}/1000G)`, "rgba(113, 63, 18, 0.92)");
+    const stImg = spriteReady("statue");
+    if (stImg) {
+      const stH = 66;
+      const stW = Math.round(stH * (stImg.naturalWidth / stImg.naturalHeight));
+      ctx.drawImage(stImg, dx + 24 - stW / 2, dy + 46 - stH, stW, stH);
+      if (donatedGoal) {
+        const gl = 0.25 + 0.25 * Math.sin(timeSec * 4.5);
+        ctx.fillStyle = `rgba(253, 224, 71, ${gl.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(dx + 24, dy + 12, 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = donatedGoal ? "#eab308" : "#94a3b8";
+      ctx.fillRect(dx + 12, dy + 6, 24, 34);
+    }
+    drawWorldLabel(dx + 24, dy - 22, donatedGoal ? "🏆 TERCAPAI! (+12%)" : `🏆 DONASI (${state.villageDonation || 0}/2500G)`, "rgba(113, 63, 18, 0.92)");
 
     // 7. Penanda Gerbang Kembali ke Kebun
     drawWorldLabel(1.4 * TILE, 3.7 * TILE, "⬅️ KE KEBUN", "rgba(52, 84, 48, 0.94)");
 
-    // 8. NPC Warga yang berjalan-jalan
+    // 8. NPC Warga yang berjalan-jalan (Hadap Kiri/Kanan/Depan Sesuai Arah!)
     for (const npc of VILLAGE_NPCS) {
-      const bob = npc.waitTimer > 0 ? 0 : Math.abs(Math.sin(npc.walkTimer)) * 3;
+      const isWalking = npc.waitTimer <= 0;
+      const bob = isWalking ? Math.abs(Math.sin(npc.walkTimer)) * 3 : 0;
       ctx.fillStyle = "rgba(0,0,0,0.28)";
       ctx.beginPath();
       ctx.ellipse(npc.x, npc.y + 8, 12, 5, 0, 0, Math.PI * 2);
       ctx.fill();
-      const nImg = spriteReady(`npc_${npc.id}`);
+      let spriteKey = `npc_${npc.id}`;
+      if (isWalking) {
+        spriteKey = npc.dir >= 0 ? `npc_${npc.id}_right` : `npc_${npc.id}_left`;
+      } else if (npc.talkFacing === "left") {
+        spriteKey = `npc_${npc.id}_left`;
+      } else if (npc.talkFacing === "right") {
+        spriteKey = `npc_${npc.id}_right`;
+      }
+      const nImg = spriteReady(spriteKey) || spriteReady(`npc_${npc.id}`);
       if (nImg) {
         const nH = 52;
         const nW = Math.round(nH * (nImg.naturalWidth / nImg.naturalHeight));
-        const flipX = npc.dir < 0 ? -1 : 1;
-        ctx.save();
-        ctx.translate(npc.x, npc.y + 6 - bob);
-        ctx.scale(flipX, 1);
-        ctx.drawImage(nImg, -nW / 2, -nH + 6, nW, nH);
-        ctx.restore();
+        ctx.drawImage(nImg, Math.round(npc.x - nW / 2), Math.round(npc.y + 6 - bob - nH + 6), nW, nH);
       } else {
         ctx.fillStyle = npc.shirt;
         ctx.fillRect(npc.x - 9, npc.y - 14 - bob, 18, 17);
@@ -8418,6 +8621,252 @@
     drawTargetCursor();
     drawPlayer();
     drawFXAndLighting(timeSec);
+  };
+
+
+  // =========================================================
+  // PATCH V11: WALK-IN TRANSITION (DESA & DUNGEON) + AUTO-CROPPER END-GAME
+  // =========================================================
+  let zoneTransitionCooldown = 0;
+  let autoCropTimer = 0;
+
+  // Bungkus fungsi transisi agar ada jeda aman (mencegah bolak-balik instan)
+  const _v11OrigEnterVillage = enterVillage;
+  enterVillage = function () {
+    zoneTransitionCooldown = 0.7;
+    _v11OrigEnterVillage();
+  };
+  const _v11OrigLeaveVillage = leaveVillage;
+  leaveVillage = function () {
+    zoneTransitionCooldown = 0.7;
+    _v11OrigLeaveVillage();
+  };
+  const _v11OrigEnterMine = enterMine;
+  enterMine = function (floor = 1) {
+    zoneTransitionCooldown = 0.75;
+    _v11OrigEnterMine(floor);
+    // Geser sedikit lebih aman dari tangga keluar agar tidak langsung auto-keluar
+    player.y = (mine.exitTile.y + 1.35) * TILE;
+  };
+  const _v11OrigLeaveMine = leaveMine;
+  leaveMine = function (customMsg = null) {
+    zoneTransitionCooldown = 0.75;
+    _v11OrigLeaveMine(customMsg);
+    player.y = 3.55 * TILE;
+  };
+
+  function runAutoCropCycle(manualTrigger = false) {
+    if (!state.autoCropper || !state.autoCropper.owned) return { harvested: 0, watered: 0, planted: 0, soldGold: 0 };
+    if (!manualTrigger && !state.autoCropper.enabled) return { harvested: 0, watered: 0, planted: 0, soldGold: 0 };
+
+    const { season } = getSeasonInfo();
+    let harvested = 0;
+    let watered = 0;
+    let planted = 0;
+    let soldGold = 0;
+
+    // Urutan prioritas benih: benih musim ini dulu, lalu benih lain yang tersedia di tas
+    const pickSeed = () => {
+      const allIds = Object.keys(CROPS);
+      const seasonal = allIds.filter((id) => CROPS[id].season === season.id && (state.seeds[id] || 0) > 0);
+      if (seasonal.length > 0) return seasonal[0];
+      const any = allIds.filter((id) => (state.seeds[id] || 0) > 0);
+      return any.length > 0 ? any[0] : null;
+    };
+
+    const basketCap = getBasketMax();
+    let basketCount = Object.values(state.basket).reduce((a, b) => a + b, 0);
+
+    for (let y = FARM_MAX.y1; y <= FARM_MAX.y2; y++) {
+      for (let x = FARM_MAX.x1; x <= FARM_MAX.x2; x++) {
+        if (!isPlotUnlocked(x, y)) continue;
+        const key = `${x},${y}`;
+        const plot = state.farm[key];
+        if (!plot) continue;
+
+        // 1. Panen otomatis jika sudah matang
+        if (plot.crop && CROPS[plot.crop] && plot.growth >= CROPS[plot.crop].days) {
+          const cid = plot.crop;
+          const cropDef = CROPS[cid];
+          if (basketCount < basketCap) {
+            state.basket[cid] = (state.basket[cid] || 0) + 1;
+            basketCount += 1;
+          } else {
+            const val = getItemSellPrice(cid);
+            state.gold += val;
+            soldGold += val;
+            updateQuests("sell_gold", val);
+          }
+          harvested += 1;
+          state.autoCropper.totalHarvested = (state.autoCropper.totalHarvested || 0) + 1;
+          if (typeof addSkillXp === "function") addSkillXp("farming", 6);
+          updateQuests("harvest_any", 1);
+          updateQuests("harvest_crop", 1, cid);
+
+          if (cropDef.regrow) {
+            plot.growth = Math.max(0, cropDef.days - 2);
+          } else {
+            plot.crop = null;
+            plot.growth = 0;
+          }
+        }
+
+        // 2. Cangkul & Tanam ulang otomatis jika kosong & autoReplant aktif
+        if (!plot.crop && state.autoCropper.autoReplant) {
+          const seedId = pickSeed();
+          if (seedId) {
+            plot.tilled = true;
+            plot.crop = seedId;
+            plot.growth = 0;
+            state.seeds[seedId] -= 1;
+            planted += 1;
+          }
+        }
+
+        // 3. Siram otomatis semua tanaman yang belum disiram
+        if (plot.crop && !plot.watered) {
+          plot.watered = true;
+          watered += 1;
+        }
+      }
+    }
+
+    if (harvested > 0 || watered > 0 || planted > 0) {
+      saveState();
+      updateHUD();
+      if (currentZone === "farm") {
+        const ax = AUTO_CROP_STATION.x * TILE + 24;
+        const ay = AUTO_CROP_STATION.y * TILE;
+        spawnParticles(ax, ay + 12, "#34d399", 14);
+        const msg = harvested > 0
+          ? `🤖 +${harvested} Panen${soldGold > 0 ? ` (+${soldGold}G)` : ""}`
+          : planted > 0
+          ? `🤖 +${planted} Tanam`
+          : `🤖 +${watered} Siram`;
+        spawnText(ax, ay - 16, msg, "#6ee7b7");
+      }
+      if (manualTrigger) {
+        AudioFX.harvest();
+        showToast(`🤖 Mesin Crop bekerja! Panen: ${harvested}, Tanam: ${planted}, Siram: ${watered}${soldGold > 0 ? `, Auto-Jual: +${soldGold}G` : ""}.`);
+      }
+    } else if (manualTrigger) {
+      showToast("🤖 Mesin Crop mengecek lahan: semua tanaman sudah terawat & belum ada yang matang.");
+    }
+    return { harvested, watered, planted, soldGold };
+  }
+
+  function openAutoCropperModal() {
+    const ac = state.autoCropper || { owned: false, enabled: true, autoReplant: true, totalHarvested: 0 };
+    const msg =
+      `Status Mesin: ${ac.enabled ? "🟢 AKTIF (bekerja otomatis tiap 8 detik)" : "⚪ NONAKTIF"}
+` +
+      `Tanam Ulang Otomatis: ${ac.autoReplant ? "✅ ON (pakai benih di tas, prioritas sesuai musim)" : "❌ OFF"}
+` +
+      `Total Panen Otomatis: ${ac.totalHarvested || 0} tanaman.`;
+    openDialogue("🤖 Mesin Crop Otomatis (End-Game)", msg, [
+      {
+        label: ac.enabled ? "⏸️ Matikan Mesin" : "▶️ Nyalakan Mesin",
+        cls: ac.enabled ? "" : "green",
+        onClick: () => {
+          state.autoCropper.enabled = !state.autoCropper.enabled;
+          saveState();
+          openAutoCropperModal();
+        },
+      },
+      {
+        label: ac.autoReplant ? "🌱 Matikan Auto-Tanam Ulang" : "🌱 Aktifkan Auto-Tanam Ulang",
+        onClick: () => {
+          state.autoCropper.autoReplant = !state.autoCropper.autoReplant;
+          saveState();
+          openAutoCropperModal();
+        },
+      },
+      {
+        label: "⚡ Jalankan Siklus Sekarang",
+        cls: "green",
+        onClick: () => {
+          closeModals();
+          runAutoCropCycle(true);
+        },
+      },
+      { label: "Tutup", onClick: closeModals },
+    ]);
+  }
+
+  const _v11OrigSolidExtra = zoneHooks.isSolidFarmExtra;
+  zoneHooks.isSolidFarmExtra = function (tx, ty) {
+    if (state.autoCropper && state.autoCropper.owned && tx === AUTO_CROP_STATION.x && ty === AUTO_CROP_STATION.y) return true;
+    return _v11OrigSolidExtra ? _v11OrigSolidExtra(tx, ty) : false;
+  };
+
+  // Interaksi Mesin Crop Otomatis di Kebun
+  const _v11OrigInteract = interactTile;
+  interactTile = function (tx, ty) {
+    if (!isSleeping && !activeModal && currentZone === "farm" && state.autoCropper && state.autoCropper.owned) {
+      if (tx === AUTO_CROP_STATION.x && ty === AUTO_CROP_STATION.y) {
+        openAutoCropperModal();
+        return;
+      }
+    }
+    _v11OrigInteract(tx, ty);
+  };
+
+  // Update loop V11: Walk-in auto-transition (Desa & Dungeon) + Auto-Cropper Timer
+  const _v11OrigUpdate = update;
+  update = function (dt) {
+    if (zoneTransitionCooldown > 0) zoneTransitionCooldown = Math.max(0, zoneTransitionCooldown - dt);
+    _v11OrigUpdate(dt);
+
+    // Reset talkFacing saat NPC mulai berjalan lagi
+    if (currentZone === "village") {
+      for (const npc of VILLAGE_NPCS) {
+        if (npc.waitTimer <= 0) npc.talkFacing = null;
+      }
+    }
+
+    if (isSleeping || activeModal) return;
+
+    // 1. Auto-Cropper End-Game Timer (jalan tiap 8 detik)
+    if (state.autoCropper && state.autoCropper.owned && state.autoCropper.enabled) {
+      autoCropTimer += dt;
+      if (autoCropTimer >= 8) {
+        autoCropTimer = 0;
+        runAutoCropCycle(false);
+      }
+    }
+
+    // 2. Walk-in Auto-Transition (tanpa perlu pencet tombol!)
+    if (zoneTransitionCooldown <= 0) {
+      const ptx = Math.floor(player.x / TILE);
+      const pty = Math.floor(player.y / TILE);
+
+      // Kebun -> Desa Lembah
+      if (currentZone === "farm" && player.x >= (COLS - 1.15) * TILE && (pty === 4 || pty === 5)) {
+        enterVillage();
+        return;
+      }
+      // Desa Lembah -> Kebun
+      if (currentZone === "village" && player.x <= 1.05 * TILE && (pty === 4 || pty === 5)) {
+        leaveVillage();
+        return;
+      }
+      // Kebun -> Gua Tambang (Dungeon)
+      if (currentZone === "farm" && (ptx === 8 || ptx === 9) && player.y <= 2.95 * TILE) {
+        enterMine(1);
+        return;
+      }
+      // Gua Tambang -> Keluar ke Kebun / Turun Tangga
+      if (currentZone === "mine") {
+        if (ptx === mine.exitTile.x && pty === mine.exitTile.y) {
+          leaveMine();
+          return;
+        }
+        if (mine.stairsOpen && ptx === mine.stairsTile.x && pty === mine.stairsTile.y) {
+          enterMine(mine.floor + 1);
+          return;
+        }
+      }
+    }
   };
 
   // Start Game Loop
