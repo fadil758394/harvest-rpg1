@@ -2610,6 +2610,318 @@
     showToast("Save direset. Selamat bertani dari awal!");
   });
 
+  // =========================
+  // PATCH MULTIPLAYER: FIREBASE REALTIME CO-OP
+  // =========================
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyCMtwKpYKesnNYHLLg-W8RbqSK3JGTc8Bg",
+    authDomain: "multiplayer-harvest-88de5.firebaseapp.com",
+    databaseURL: "https://multiplayer-harvest-88de5-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "multiplayer-harvest-88de5",
+    storageBucket: "multiplayer-harvest-88de5.firebasestorage.app",
+    messagingSenderId: "879895192193",
+    appId: "1:879895192193:web:2dfa92671d8e4f24b22380",
+  };
+
+  let fbDb = null;
+  const mp = {
+    connected: false,
+    roomCode: "",
+    myId: "p_" + Math.random().toString(36).slice(2, 9),
+    myName: localStorage.getItem("hv_mp_name") || "Petani",
+    myColor: ["#2a9d8f", "#e76f51", "#457b9d", "#9b5de5", "#e9c46a"][Math.floor(Math.random() * 5)],
+    roomRef: null,
+    myRef: null,
+    remotes: {},
+    syncTimer: 0,
+    lastSent: "",
+  };
+
+  // Tambah tombol 🌐 di HUD & Modal Multiplayer otomatis
+  const hudRightEl = document.querySelector(".hud-right");
+  const btnMp = document.createElement("button");
+  btnMp.id = "btn-mp";
+  btnMp.className = "icon-btn";
+  btnMp.title = "Multiplayer Online";
+  btnMp.textContent = "🌐";
+  if (hudRightEl) hudRightEl.prepend(btnMp);
+
+  const mpModal = document.createElement("div");
+  mpModal.className = "modal hidden";
+  mpModal.innerHTML = `
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>🌐 Co-op Online (Firebase)</h3>
+        <button id="btn-close-mp" class="icon-btn">✕</button>
+      </div>
+      <p id="mp-status" class="modal-sub">Status: Mode Solo (Offline)</p>
+      <div class="item-list" style="margin-bottom:10px;">
+        <input id="mp-name" type="text" maxlength="14" placeholder="Nama kamu..."
+          style="padding:8px;border-radius:6px;border:1px solid var(--border);background:#121813;color:#fff;user-select:text;" />
+        <input id="mp-room" type="text" maxlength="12" placeholder="Kode Room (contoh: KEBUN1)"
+          style="padding:8px;border-radius:6px;border:1px solid var(--border);background:#121813;color:#fff;text-transform:uppercase;user-select:text;" />
+      </div>
+      <div class="save-actions">
+        <button id="btn-mp-join" class="action-btn green">🚀 Buat / Gabung Room</button>
+        <button id="btn-mp-leave" class="action-btn danger hidden">🚪 Keluar Room</button>
+      </div>
+    </div>
+  `;
+  document.querySelector(".stage-wrap").appendChild(mpModal);
+
+  const mpStatus = mpModal.querySelector("#mp-status");
+  const mpNameInput = mpModal.querySelector("#mp-name");
+  const mpRoomInput = mpModal.querySelector("#mp-room");
+  const btnMpJoin = mpModal.querySelector("#btn-mp-join");
+  const btnMpLeave = mpModal.querySelector("#btn-mp-leave");
+  mpNameInput.value = mp.myName;
+
+  [mpNameInput, mpRoomInput].forEach((el) => {
+    el.addEventListener("keydown", (e) => e.stopPropagation());
+  });
+
+  function initFirebase() {
+    if (fbDb) return true;
+    if (typeof window.firebase === "undefined") {
+      showToast("Script Firebase belum dipasang di index.html!");
+      return false;
+    }
+    if (!FIREBASE_CONFIG.databaseURL || FIREBASE_CONFIG.databaseURL.includes("GANTI")) {
+      showToast("Isi dulu FIREBASE_CONFIG di game.js!");
+      return false;
+    }
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    fbDb = firebase.database();
+    return true;
+  }
+
+  function leaveRoom() {
+    if (!mp.connected) return;
+    if (mp.myRef) mp.myRef.remove();
+    if (mp.roomRef) {
+      mp.roomRef.child("players").off();
+      mp.roomRef.child("farm").off();
+      mp.roomRef.child("meta").off();
+    }
+    mp.connected = false;
+    mp.roomCode = "";
+    mp.remotes = {};
+    btnMp.textContent = "🌐";
+    mpStatus.textContent = "Status: Mode Solo (Offline)";
+    btnMpLeave.classList.add("hidden");
+    showToast("Keluar dari room. Kembali ke Mode Solo.");
+  }
+
+  async function joinRoom() {
+    if (!initFirebase()) return;
+    const name = (mpNameInput.value.trim() || "Petani").slice(0, 14);
+    const code = mpRoomInput.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    if (!code) {
+      showToast("Masukkan Kode Room dulu (misal: KEBUN1)!");
+      return;
+    }
+
+    if (mp.connected) leaveRoom();
+    mp.myName = name;
+    mp.roomCode = code;
+    localStorage.setItem("hv_mp_name", name);
+
+    mp.roomRef = fbDb.ref("rooms/" + code);
+    mp.myRef = mp.roomRef.child("players/" + mp.myId);
+
+    try {
+      // Cek apakah room sudah punya kebun; jika belum, pakai kebun saat ini
+      const farmSnap = await mp.roomRef.child("farm").once("value");
+      if (!farmSnap.exists()) {
+        await mp.roomRef.child("farm").set(state.farm);
+        await mp.roomRef.child("meta").set({ day: state.day, weather: state.weather });
+      }
+
+      // Daftarkan posisi diri sendiri + hapus otomatis saat tutup tab
+      await mp.myRef.set({
+        name: mp.myName,
+        color: mp.myColor,
+        x: Math.round(player.x),
+        y: Math.round(player.y),
+        facing: player.facing,
+        moving: false,
+      });
+      mp.myRef.onDisconnect().remove();
+
+      // Sinkronkan pemain lain
+      mp.roomRef.child("players").on("value", (snap) => {
+        const all = snap.val() || {};
+        const next = {};
+        for (const [id, data] of Object.entries(all)) {
+          if (id === mp.myId || !data) continue;
+          const prev = mp.remotes[id];
+          next[id] = {
+            name: data.name || "Teman",
+            color: data.color || "#2a9d8f",
+            x: prev ? prev.x : data.x,
+            y: prev ? prev.y : data.y,
+            tx: data.x,
+            ty: data.y,
+            facing: data.facing || "down",
+            moving: !!data.moving,
+            walkTimer: prev ? prev.walkTimer : 0,
+          };
+        }
+        mp.remotes = next;
+      });
+
+      // Sinkronkan lahan kebun realtime
+      mp.roomRef.child("farm").on("value", (snap) => {
+        const fbFarm = snap.val();
+        if (!fbFarm) return;
+        for (const k of Object.keys(state.farm)) {
+          if (fbFarm[k]) {
+            state.farm[k] = {
+              tilled: !!fbFarm[k].tilled,
+              watered: !!fbFarm[k].watered,
+              crop: fbFarm[k].crop || null,
+              growth: Number(fbFarm[k].growth) || 0,
+            };
+          }
+        }
+      });
+
+      // Sinkronkan hari & cuaca saat salah satu pemain tidur
+      mp.roomRef.child("meta").on("value", (snap) => {
+        const meta = snap.val();
+        if (!meta) return;
+        if (meta.day && meta.day !== state.day) {
+          state.day = meta.day;
+          state.weather = meta.weather || "sunny";
+          state.minutes = 360;
+          state.stamina = MAX_STAMINA;
+          updateHUD();
+          showToast(`☀️ Hari berganti ke Hari ${state.day} (Sinkron Room)`);
+        }
+      });
+
+      mp.connected = true;
+      btnMp.textContent = "🟢";
+      mpStatus.textContent = `Terhubung di Room: ${code} (Bagikan kode ini ke teman)`;
+      btnMpLeave.classList.remove("hidden");
+      closeModals();
+      AudioFX.upgrade();
+      showToast(`Masuk Room ${code}! Ajak teman pakai kode yang sama.`);
+    } catch (err) {
+      AudioFX.error();
+      showToast("Gagal terhubung ke Firebase. Cek config & Test Mode.");
+      console.error(err);
+    }
+  }
+
+  const _fbOrigOpenModal = openModal;
+  openModal = function (type, subTab = null) {
+    mpModal.classList.add("hidden");
+    _fbOrigOpenModal(type, subTab);
+  };
+
+  const _fbOrigCloseModals = closeModals;
+  closeModals = function () {
+    mpModal.classList.add("hidden");
+    _fbOrigCloseModals();
+  };
+
+  btnMp.addEventListener("click", () => {
+    closeModals();
+    activeModal = "mp";
+    mpModal.classList.remove("hidden");
+  });
+  mpModal.querySelector("#btn-close-mp").addEventListener("click", () => closeModals());
+  mpModal.addEventListener("click", (e) => {
+    if (e.target === mpModal) closeModals();
+  });
+  btnMpJoin.addEventListener("click", joinRoom);
+  btnMpLeave.addEventListener("click", leaveRoom);
+
+  // Kirim hanya petak kebun yang berubah saat mencangkul/siram/tanam/panen
+  const _fbOrigInteract = interactTile;
+  interactTile = function (tx, ty) {
+    if (!mp.connected) return _fbOrigInteract(tx, ty);
+    const before = {};
+    for (const [k, v] of Object.entries(state.farm)) before[k] = JSON.stringify(v);
+    _fbOrigInteract(tx, ty);
+    const updates = {};
+    for (const [k, v] of Object.entries(state.farm)) {
+      if (JSON.stringify(v) !== before[k]) updates[k] = v;
+    }
+    if (Object.keys(updates).length > 0) {
+      mp.roomRef.child("farm").update(updates);
+    }
+  };
+
+  // Sinkronkan ganti hari & pertumbuhan tanaman saat tidur
+  const _fbOrigSleep = startSleep;
+  startSleep = function (reason) {
+    _fbOrigSleep(reason);
+    if (mp.connected && mp.roomRef) {
+      mp.roomRef.child("farm").set(state.farm);
+      mp.roomRef.child("meta").set({ day: state.day, weather: state.weather });
+    }
+  };
+
+  // Update posisi sendiri ke Firebase (tiap 90ms) & haluskan gerakan teman
+  const _fbOrigUpdate = update;
+  update = function (dt) {
+    _fbOrigUpdate(dt);
+    if (!mp.connected) return;
+
+    mp.syncTimer += dt;
+    if (mp.syncTimer >= 0.09) {
+      mp.syncTimer = 0;
+      const payload = {
+        x: Math.round(player.x),
+        y: Math.round(player.y),
+        facing: player.facing,
+        moving: player.moving,
+      };
+      const sig = `${payload.x},${payload.y},${payload.facing},${payload.moving}`;
+      if (sig !== mp.lastSent) {
+        mp.lastSent = sig;
+        mp.myRef.update(payload);
+      }
+    }
+
+    for (const r of Object.values(mp.remotes)) {
+      r.x += (r.tx - r.x) * Math.min(1, dt * 12);
+      r.y += (r.ty - r.y) * Math.min(1, dt * 12);
+      r.walkTimer = r.moving ? r.walkTimer + dt * 10 : 0;
+    }
+  };
+
+  // Gambar karakter teman di Canvas
+  const _fbOrigDrawPlayer = drawPlayer;
+  drawPlayer = function () {
+    for (const r of Object.values(mp.remotes)) {
+      const bob = r.moving ? Math.abs(Math.sin(r.walkTimer)) * 4 : 0;
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.beginPath();
+      ctx.ellipse(r.x, r.y + 8, 12, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = r.color;
+      ctx.fillRect(r.x - 10, r.y - 15 - bob, 20, 17);
+      ctx.fillStyle = "#3565a8";
+      ctx.fillRect(r.x - 9, r.y - 8 - bob, 18, 10);
+
+      ctx.fillStyle = "#f5cca6";
+      ctx.beginPath();
+      ctx.arc(r.x, r.y - 21 - bob, 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#e6b84c";
+      ctx.fillRect(r.x - 13, r.y - 29 - bob, 26, 4);
+      ctx.fillRect(r.x - 8, r.y - 35 - bob, 16, 7);
+
+      drawWorldLabel(r.x, r.y - 40 - bob, r.name, "rgba(26, 74, 62, 0.9)");
+    }
+    _fbOrigDrawPlayer();
+  };
+
   // Start Game Loop
   updateHUD();
   renderHotbar();
