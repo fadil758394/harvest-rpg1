@@ -322,6 +322,16 @@
       fountainRestDay: 0,
       autoCropper: { owned: false, enabled: true, autoReplant: true, totalHarvested: 0 },
       npc: { points: 0, talkedToday: false, giftedToday: false },
+      villageSocial: {
+        sari: { points: 0, talkedToday: false, giftedToday: false, seenEvents: [] },
+        bima: { points: 0, talkedToday: false, giftedToday: false, seenEvents: [] },
+        lani: { points: 0, talkedToday: false, giftedToday: false, seenEvents: [] },
+      },
+      socialPerks: { bakeryDiscount: false, bimaMastery: false, laniBlessing: false },
+      bundles: { crops: {}, artisan: {}, fishing: {}, mining: {}, grandClaimed: false },
+      bundlePerks: { greenhouse: false, artisanBonus: false, goldenRod: false, fastTravel: false },
+      cropQuality: {},
+      forage: { day: 0, farm: [], village: [], totalCollected: 0 },
       quests: [
         makeQuestFromIndex(0, 1),
         makeQuestFromIndex(1, 2),
@@ -361,6 +371,29 @@
       },
       gear: { ...base.gear, ...(raw.gear || {}) },
       autoCropper: { ...base.autoCropper, ...(raw.autoCropper || {}) },
+      villageSocial: {
+        sari: { ...base.villageSocial.sari, ...((raw.villageSocial && raw.villageSocial.sari) || {}), seenEvents: Array.isArray(raw.villageSocial?.sari?.seenEvents) ? [...raw.villageSocial.sari.seenEvents] : [] },
+        bima: { ...base.villageSocial.bima, ...((raw.villageSocial && raw.villageSocial.bima) || {}), seenEvents: Array.isArray(raw.villageSocial?.bima?.seenEvents) ? [...raw.villageSocial.bima.seenEvents] : [] },
+        lani: { ...base.villageSocial.lani, ...((raw.villageSocial && raw.villageSocial.lani) || {}), seenEvents: Array.isArray(raw.villageSocial?.lani?.seenEvents) ? [...raw.villageSocial.lani.seenEvents] : [] },
+      },
+      socialPerks: { ...base.socialPerks, ...(raw.socialPerks || {}) },
+      bundles: {
+        crops: { ...((raw.bundles && raw.bundles.crops) || {}) },
+        artisan: { ...((raw.bundles && raw.bundles.artisan) || {}) },
+        fishing: { ...((raw.bundles && raw.bundles.fishing) || {}) },
+        mining: { ...((raw.bundles && raw.bundles.mining) || {}) },
+        grandClaimed: !!(raw.bundles && raw.bundles.grandClaimed),
+      },
+      bundlePerks: { ...base.bundlePerks, ...(raw.bundlePerks || {}) },
+      cropQuality: raw.cropQuality && typeof raw.cropQuality === "object" ? { ...raw.cropQuality } : {},
+      forage: raw.forage && typeof raw.forage === "object"
+        ? {
+            day: typeof raw.forage.day === "number" ? raw.forage.day : 0,
+            farm: Array.isArray(raw.forage.farm) ? [...raw.forage.farm] : [],
+            village: Array.isArray(raw.forage.village) ? [...raw.forage.village] : [],
+            totalCollected: typeof raw.forage.totalCollected === "number" ? raw.forage.totalCollected : 0,
+          }
+        : { day: 0, farm: [], village: [], totalCollected: 0 },
       villageDonation: typeof raw.villageDonation === "number" ? raw.villageDonation : 0,
       fountainRestDay: typeof raw.fountainRestDay === "number" ? raw.fountainRestDay : 0,
       npc: { ...base.npc, ...(raw.npc || {}) },
@@ -435,9 +468,13 @@
     if (FISH_POOL[itemId]) {
       const fLv = (state.skills && state.skills.fishing && state.skills.fishing.lv) || 1;
       mult += (fLv - 1) * 0.06;
+      if (state.bundlePerks && state.bundlePerks.goldenRod) mult += 0.15;
     } else {
       const fmLv = (state.skills && state.skills.farming && state.skills.farming.lv) || 1;
       mult += (fmLv - 1) * 0.05;
+      if (state.bundlePerks && state.bundlePerks.artisanBonus && ["egg", "milk", "cheese", "jam"].includes(itemId)) {
+        mult += 0.25;
+      }
     }
     return Math.round(item.sell * mult);
   }
@@ -717,7 +754,7 @@
 
     // 1. Pintu Rumah -> Tidur
     if (tx === HOUSE.doorX && ty === HOUSE.doorY) {
-      startSleep("Tidur nyenyak di rumah...");
+      if (typeof enterHome === "function") enterHome();
       return;
     }
 
@@ -725,13 +762,26 @@
     if (tx === BIN.x && ty === BIN.y) {
       let totalGold = 0;
       let totalQty = 0;
+      let qualityBonusGold = 0;
+      let starCount = 0;
       for (const [id, qty] of Object.entries(state.basket)) {
         if (qty > 0 && ITEMS[id]) {
-          totalGold += qty * getItemSellPrice(id);
+          const basePrice = getItemSellPrice(id);
+          totalGold += qty * basePrice;
           totalQty += qty;
+          const qObj = state.cropQuality && state.cropQuality[id];
+          if (qObj) {
+            const gCnt = Math.min(qty, qObj.gold || 0);
+            const sCnt = Math.min(Math.max(0, qty - gCnt), qObj.silver || 0);
+            qualityBonusGold += Math.round(gCnt * basePrice * 0.50) + Math.round(sCnt * basePrice * 0.25);
+            starCount += gCnt + sCnt;
+            qObj.gold = 0;
+            qObj.silver = 0;
+          }
           state.basket[id] = 0;
         }
       }
+      totalGold += qualityBonusGold;
       if (totalQty === 0) {
         AudioFX.error();
         showToast("Keranjang panen masih kosong!");
@@ -742,7 +792,7 @@
         spawnParticles(wx, wy, "#ffd866", 16);
         spawnText(wx, wy - 10, `+${totalGold}G`, "#ffd866");
         const { isFestival } = getSeasonInfo();
-        showToast(`Menjual ${totalQty} hasil panen seharga ${totalGold}G${isFestival ? " (Bonus Festival!)" : ""}!`);
+        showToast(`Menjual ${totalQty} hasil panen seharga ${totalGold}G${starCount > 0 ? ` (⭐ ${starCount} bonus kualitas +${qualityBonusGold}G!)` : ""}${isFestival ? " (Bonus Festival!)" : ""}`);
         saveState();
         updateHUD();
       }
@@ -804,11 +854,18 @@
       }
       const crop = CROPS[plot.crop];
       state.basket[crop.id] = (state.basket[crop.id] || 0) + 1;
+      const qTier = typeof rollCropQuality === "function" ? rollCropQuality() : "normal";
+      if (qTier !== "normal") {
+        if (!state.cropQuality) state.cropQuality = {};
+        if (!state.cropQuality[crop.id]) state.cropQuality[crop.id] = { silver: 0, gold: 0 };
+        state.cropQuality[crop.id][qTier] = (state.cropQuality[crop.id][qTier] || 0) + 1;
+      }
       updateQuests("harvest_any", 1); gainSkillXp("farming", 10);
       updateQuests("harvest_crop", 1, crop.id);
       AudioFX.harvest();
-      spawnParticles(wx, wy, crop.color, 12);
-      spawnText(wx, wy - 8, `+1 ${crop.name}`, "#a7f3d0");
+      spawnParticles(wx, wy, qTier === "gold" ? "#facc15" : qTier === "silver" ? "#e2e8f0" : crop.color, qTier === "normal" ? 12 : 18);
+      const qBadge = qTier === "gold" ? " 🌟EMAS" : qTier === "silver" ? " ⭐PERAK" : "";
+      spawnText(wx, wy - 8, `+1 ${crop.name}${qBadge}`, qTier === "gold" ? "#fde047" : qTier === "silver" ? "#e2e8f0" : "#a7f3d0");
 
       if (crop.regrow) {
         plot.growth = crop.days - 2;
@@ -909,6 +966,15 @@
     state.stamina = MAX_STAMINA;
     state.npc.talkedToday = false;
     state.npc.giftedToday = false;
+    if (state.villageSocial) {
+      for (const vid of ["sari", "bima", "lani"]) {
+        if (state.villageSocial[vid]) {
+          state.villageSocial[vid].talkedToday = false;
+          state.villageSocial[vid].giftedToday = false;
+        }
+      }
+    }
+    if (typeof spawnDailyForage === "function") spawnDailyForage(true);
 
     const { season, dayInSeason, isFestival } = getSeasonInfo();
     state.weather = isFestival ? "sunny" : Math.random() < 0.26 ? "rain" : "sunny";
@@ -1436,12 +1502,13 @@
     if (isSleeping || activeModal) return;
 
     // Jam berjalan (5 menit in-game per 1 detik)
-    state.minutes += dt * 5;
-    uiTime.textContent = formatTime(state.minutes);
-    if (state.minutes >= 22 * 60) {
-      startSleep("Sudah larut malam (22:00), kamu tertidur otomatis.");
-      return;
+    if (state.minutes < 23 * 60 + 59) {
+      state.minutes = Math.min(23 * 60 + 59, state.minutes + dt * 5);
+    } else if (typeof lateNightWarnedDay !== "undefined" && lateNightWarnedDay !== state.day) {
+      lateNightWarnedDay = state.day;
+      showToast("🌙 Sudah larut malam! Masuk ke rumah dan tidur di 🛏️ Kasur untuk ganti hari.");
     }
+    uiTime.textContent = formatTime(state.minutes);
 
     // Gerakan Pemain
     let dx = 0;
@@ -1982,7 +2049,7 @@
       ctx.arc(sx, sy, 4 + prog * 7, 0, Math.PI * 2);
       ctx.fill();
     }
-    drawWorldLabel(HOUSE.doorX * TILE + 24, HOUSE.doorY * TILE - 4, "🛏️ TIDUR");
+    drawWorldLabel(HOUSE.doorX * TILE + 24, HOUSE.doorY * TILE - 4, "🏠 MASUK");
 
     // 2. Shipping Bin (16-bit Sprite)
     const bx = BIN.x * TILE;
@@ -2489,6 +2556,11 @@
     }
     if (currentZone === "village" && zoneHooks.renderVillage) {
       zoneHooks.renderVillage(timeSec);
+      ctx.restore();
+      return;
+    }
+    if (currentZone === "home" && zoneHooks.renderHome) {
+      zoneHooks.renderHome(timeSec);
       ctx.restore();
       return;
     }
@@ -7700,7 +7772,7 @@
   //           & TAB SKILL/GEAR INVENTORY
   // =========================================================
   function getMaxHp() {
-    return MAX_HP + (state.gear && state.gear.crit_amulet ? 20 : 0);
+    return MAX_HP + (state.gear && state.gear.crit_amulet ? 20 : 0) + (state.socialPerks && state.socialPerks.laniBlessing ? 10 : 0) + (state.bundles && state.bundles.grandClaimed ? 20 : 0);
   }
 
   function getSkillXpReq(lv) {
@@ -7709,6 +7781,12 @@
 
   function gainSkillXp(skillId, amount) {
     if (!state.skills || !state.skills[skillId] || amount <= 0) return;
+    if ((skillId === "mining" || skillId === "combat") && state.socialPerks && state.socialPerks.bimaMastery) {
+      amount = Math.round(amount * 1.15);
+    }
+    if (skillId === "fishing" && state.bundlePerks && state.bundlePerks.goldenRod) {
+      amount = Math.round(amount * 1.25);
+    }
     const sk = state.skills[skillId];
     if (sk.lv >= 10) return;
     sk.xp += amount;
@@ -8077,8 +8155,54 @@
       `;
     }
     html += "</div>";
+    if (typeof VILLAGE_SOCIAL_DEFS !== "undefined") {
+      html += '<div style="margin-top:10px;font-weight:700;font-size:12px;color:#fde68a;">❤️ Hubungan Warga Desa Lembah (Event di 2❤️ &amp; 4❤️)</div><div class="gear-row" style="margin-top:6px;">';
+      for (const vid of ["sari", "bima", "lani"]) {
+        const vd = VILLAGE_SOCIAL_DEFS[vid];
+        const vs = getVillageNpcSocial(vid);
+        const vh = getVillageNpcHearts(vid);
+        html += `
+          <div class="gear-chip ${vh >= 4 ? "equipped" : ""}">
+            <div>
+              <strong>${vd.name}</strong><br/>
+              <small>${formatHeartsBar(vh)} (${vs.points}/100)</small><br/>
+              <small style="opacity:0.85;">⭐ ${vd.lovedHint}</small>
+            </div>
+          </div>
+        `;
+      }
+      html += "</div>";
+    }
+    if (typeof BUNDLE_DEFS !== "undefined") {
+      const bDone = countCompletedBundles();
+      html += `<div style="margin-top:10px;font-weight:700;font-size:12px;color:#a7f3d0;">🏛️ Bundle Komunitas Desa (${bDone}/4 Selesai)</div><div class="gear-row" style="margin-top:6px;">`;
+      for (const b of BUNDLE_DEFS) {
+        const done = isBundleComplete(b);
+        const prog = (state.bundles && state.bundles[b.id]) || {};
+        const have = b.items.filter((it) => !!prog[it.id]).length;
+        html += `
+          <div class="gear-chip ${done ? "equipped" : "locked"}">
+            <div>
+              <strong>${b.title}</strong><br/>
+              <small>${done ? `✅ ${b.perkLabel}` : `${have}/${b.items.length} item — setor di Patung Desa`}</small>
+            </div>
+          </div>
+        `;
+      }
+      html += "</div>";
+    }
+    if (state.cropQuality) {
+      let totalS = 0, totalG = 0;
+      Object.values(state.cropQuality).forEach((q) => {
+        totalS += (q && q.silver) || 0;
+        totalG += (q && q.gold) || 0;
+      });
+      const forageTotal = (state.forage && state.forage.totalCollected) || 0;
+      html += `<div style="margin-top:10px;font-weight:700;font-size:12px;color:#fef08a;">⭐ Kualitas Panen di Keranjang &amp; Foraging</div>`;
+      html += `<div style="font-size:12px;opacity:0.92;margin-top:4px;">⭐ Perak (+25% jual): <strong>${totalS}</strong> &nbsp;|&nbsp; 🌟 Emas (+50% jual): <strong>${totalG}</strong> &nbsp;|&nbsp; 🌿 Total Forage: <strong>${forageTotal}</strong></div>`;
+    }
     inventoryBodyEl.innerHTML = html;
-    inventoryDetailEl.innerHTML = "<span>💡 Naikkan level Skill dengan bertani, menambang, memancing, & melawan monster. Tempa Gear Dungeon di tombol <strong>🏗️ Bangun (B)</strong>!</span>";
+    inventoryDetailEl.innerHTML = "<span>💡 Naikan level <strong>Farming</strong> untuk memperbesar peluang panen <strong>⭐ Perak</strong> &amp; <strong>🌟 Emas</strong>! Pungut <strong>🌿 Forage liar</strong> tiap pagi di kebun &amp; desa.</span>";
   };
 
   // =========================================================
@@ -8174,12 +8298,15 @@
       { id: "berry_pie", name: "Pai Spesial Lembah", cost: 195, desc: "+100⚡ Penuh + +20❤️ HP + Buff 60 dtk" },
       { id: "golden_stew", name: "Semur Labu Spesial", cost: 260, desc: "❤️ +100 HP Penuh + +40⚡ Stamina + Tebas Kuat" },
     ];
-    const choices = menu.map((m) => ({
-      label: `${m.name} (${m.cost}G) — ${m.desc}`,
+    const disc = state.socialPerks && state.socialPerks.bakeryDiscount ? 0.85 : 1;
+    const choices = menu.map((m) => {
+      const price = Math.round(m.cost * disc);
+      return {
+      label: `${m.name} (${price}G${disc < 1 ? " · Disc 15%" : ""}) — ${m.desc}`,
       cls: "green",
-      disabled: state.gold < m.cost,
+      disabled: state.gold < price,
       onClick: () => {
-        state.gold -= m.cost;
+        state.gold -= price;
         state.foods[m.id] = (state.foods[m.id] || 0) + 1;
         AudioFX.coin();
         saveState();
@@ -8187,16 +8314,232 @@
         showToast(`🍞 Membeli ${m.name}! Tersimpan di Inventory.`);
         openBakeryModal();
       },
-    }));
+    }; });
     choices.push({ label: "Tutup", onClick: closeModals });
     openDialogue("🍞 Kedai & Toko Roti Bu Sari", "Selamat datang! Baru keluar dari oven nih, praktis buat bekal ke gua tambang.", choices);
+  }
+
+  const BUNDLE_DEFS = [
+    {
+      id: "crops",
+      title: "🌾 Paket Panen Lembah",
+      rewardGold: 250,
+      perkKey: "greenhouse",
+      perkLabel: "Rumah Kaca (+20% peluang panen ganda)",
+      items: [
+        { source: "basket", id: "turnip", qty: 1 },
+        { source: "basket", id: "strawberry", qty: 1 },
+        { source: "basket", id: "corn", qty: 1 },
+        { source: "basket", id: "pumpkin", qty: 1 },
+      ],
+    },
+    {
+      id: "artisan",
+      title: "🧀 Paket Olahan & Ternak",
+      rewardGold: 300,
+      perkKey: "artisanBonus",
+      perkLabel: "+25% Harga Jual Telur, Susu, Keju & Selai",
+      items: [
+        { source: "basket", id: "egg", qty: 1 },
+        { source: "basket", id: "milk", qty: 1 },
+        { source: "basket", id: "cheese", qty: 1 },
+        { source: "basket", id: "jam", qty: 1 },
+      ],
+    },
+    {
+      id: "fishing",
+      title: "🎣 Paket Pemancing Ulung",
+      rewardGold: 300,
+      perkKey: "goldenRod",
+      perkLabel: "Joran Emas (+25% XP & +15% Harga Ikan)",
+      items: [
+        { source: "basket", id: "carp", qty: 1 },
+        { source: "basket", id: "catfish", qty: 1 },
+        { source: "basket", id: "bass", qty: 1 },
+        { source: "basket", id: "koi", qty: 1 },
+      ],
+    },
+    {
+      id: "mining",
+      title: "⛏️ Paket Tambang Dalam",
+      rewardGold: 400,
+      perkKey: "fastTravel",
+      perkLabel: "Batu Teleport (Fast Travel Kebun ↔ Desa ↔ Gua)",
+      items: [
+        { source: "ores", id: "copper", qty: 3 },
+        { source: "ores", id: "gold_ore", qty: 2 },
+        { source: "ores", id: "crystal", qty: 2 },
+      ],
+    },
+  ];
+
+  function isBundleComplete(bDef) {
+    const prog = (state.bundles && state.bundles[bDef.id]) || {};
+    return bDef.items.every((it) => !!prog[it.id]);
+  }
+
+  function countCompletedBundles() {
+    return BUNDLE_DEFS.filter((b) => isBundleComplete(b)).length;
+  }
+
+  function getBundleItemLabel(id) {
+    if (ITEMS[id]) return `${ITEMS[id].icon || ""} ${ITEMS[id].name}`;
+    if (id === "copper") return "🪨 Tembaga";
+    if (id === "gold_ore") return "✨ Bijih Emas";
+    if (id === "crystal") return "💎 Kristal";
+    return id;
+  }
+
+  function getOwnedQty(source, id) {
+    if (source === "ores") return (state.ores && state.ores[id]) || 0;
+    return (state.basket && state.basket[id]) || 0;
+  }
+
+  function syncFastTravelButton() {
+    const btn = document.getElementById("btn-fast-travel");
+    if (!btn) return;
+    const unlocked = !!(state.bundlePerks && state.bundlePerks.fastTravel);
+    btn.classList.toggle("hidden", !unlocked);
+  }
+
+  function openFastTravelModal() {
+    if (!(state.bundlePerks && state.bundlePerks.fastTravel)) return;
+    openDialogue("🧭 Batu Teleport Lembah", "Pilih tujuan perjalanan cepat:", [
+      {
+        label: "🌾 Kebun Utama",
+        cls: currentZone === "farm" ? "" : "green",
+        disabled: currentZone === "farm",
+        onClick: () => {
+          closeModals();
+          if (currentZone === "mine") leaveMine("🧭 Teleport ke Kebun Utama!");
+          else if (currentZone === "village") leaveVillage();
+          player.x = 6.5 * TILE;
+          player.y = 5.5 * TILE;
+          AudioFX.upgrade();
+        },
+      },
+      {
+        label: "🏘️ Alun-Alun Desa Lembah",
+        cls: currentZone === "village" ? "" : "green",
+        disabled: currentZone === "village",
+        onClick: () => {
+          closeModals();
+          if (currentZone === "mine") leaveMine();
+          enterVillage();
+          player.x = 12.5 * TILE;
+          player.y = 10.6 * TILE;
+          AudioFX.upgrade();
+          showToast("🧭 Teleport ke Alun-Alun Desa Lembah!");
+        },
+      },
+      {
+        label: "⛏️ Gua Tambang (Lt. 1)",
+        cls: currentZone === "mine" ? "" : "green",
+        disabled: currentZone === "mine",
+        onClick: () => {
+          closeModals();
+          enterMine(1);
+          AudioFX.upgrade();
+        },
+      },
+      { label: "Batal", onClick: closeModals },
+    ]);
+  }
+
+  function openSingleBundleModal(bundleId) {
+    const bDef = BUNDLE_DEFS.find((b) => b.id === bundleId);
+    if (!bDef) return openBundlesModal();
+    if (!state.bundles) state.bundles = {};
+    if (!state.bundles[bDef.id]) state.bundles[bDef.id] = {};
+    const prog = state.bundles[bDef.id];
+    const done = isBundleComplete(bDef);
+
+    const choices = bDef.items.map((it) => {
+      const submitted = !!prog[it.id];
+      const have = getOwnedQty(it.source, it.id);
+      const canSubmit = !submitted && have >= it.qty;
+      return {
+        label: submitted
+          ? `✅ ${getBundleItemLabel(it.id)} ×${it.qty} (Tersetor)`
+          : `Setor ${getBundleItemLabel(it.id)} ×${it.qty} (Milik: ${have})`,
+        cls: canSubmit ? "green" : "",
+        disabled: !canSubmit,
+        onClick: () => {
+          if (it.source === "ores") state.ores[it.id] -= it.qty;
+          else state.basket[it.id] -= it.qty;
+          prog[it.id] = true;
+          state.gold += 35;
+          AudioFX.coin();
+
+          if (isBundleComplete(bDef) && !state.bundlePerks[bDef.perkKey]) {
+            state.bundlePerks[bDef.perkKey] = true;
+            state.gold += bDef.rewardGold;
+            AudioFX.upgrade();
+            spawnParticles(player.x, player.y - 20, "#facc15", 22);
+            showToast(`🎉 ${bDef.title} SELESAI! +${bDef.rewardGold}G & ${bDef.perkLabel}`);
+            syncFastTravelButton();
+          } else {
+            showToast(`📦 Berhasil setor ${getBundleItemLabel(it.id)}! (+35G)`);
+          }
+
+          // Cek hadiah utama 4/4 bundle selesai
+          if (countCompletedBundles() === BUNDLE_DEFS.length && !state.bundles.grandClaimed) {
+            state.bundles.grandClaimed = true;
+            state.gold += 1000;
+            state.hp = Math.min(getMaxHp(), state.hp + 20);
+            AudioFX.upgrade();
+            showToast("👑 SEMUA BUNDLE DESA SELESAI! Hadiah Utama: +1.000G & +20 Max HP Permanen!");
+          }
+
+          saveState();
+          updateHUD();
+          openSingleBundleModal(bDef.id);
+        },
+      };
+    });
+    choices.push({ label: "⬅ Kembali ke Daftar Bundle", onClick: () => openBundlesModal() });
+    const msg = done
+      ? `🎉 Paket ini sudah lengkap!
+✨ Hadiah Aktif: ${bDef.perkLabel}`
+      : `Setor item yang diminta untuk membuka hadiah:
+✨ ${bDef.perkLabel} + ${bDef.rewardGold}G`;
+    openDialogue(bDef.title, msg, choices);
+  }
+
+  function openBundlesModal() {
+    const doneCnt = countCompletedBundles();
+    const choices = BUNDLE_DEFS.map((b) => {
+      const prog = (state.bundles && state.bundles[b.id]) || {};
+      const have = b.items.filter((it) => !!prog[it.id]).length;
+      const done = have === b.items.length;
+      return {
+        label: `${done ? "✅" : "📦"} ${b.title} (${have}/${b.items.length})`,
+        cls: done ? "" : "green",
+        onClick: () => openSingleBundleModal(b.id),
+      };
+    });
+    choices.push({ label: "⬅ Kembali ke Patung Desa", onClick: () => openDonationModal() });
+    const msg =
+      `Koleksi Bundle Balai Desa (${doneCnt}/${BUNDLE_DEFS.length} selesai).
+` +
+      (doneCnt === BUNDLE_DEFS.length
+        ? "👑 Trofi Kebanggaan Lembah aktif! (+1.000G & +20 Max HP permanen)"
+        : "Lengkapi ke-4 paket untuk membuka Rumah Kaca, Bonus Artisan, Joran Emas, Batu Teleport, dan Trofi (+1.000G & +20 Max HP)!");
+    openDialogue("🏛️ Bundle Komunitas Desa", msg, choices);
   }
 
   function openDonationModal() {
     const donated = state.villageDonation || 0;
     const goal = 2500;
     const unlocked = donated >= goal;
-    const choices = [];
+    const doneCnt = countCompletedBundles();
+    const choices = [
+      {
+        label: `🏛️ Bundle Komunitas Desa (${doneCnt}/${BUNDLE_DEFS.length} Selesai)`,
+        cls: "green",
+        onClick: () => openBundlesModal(),
+      },
+    ];
     if (!unlocked) {
       [150, 500].forEach((amt) => {
         choices.push({
@@ -8236,12 +8579,317 @@
     openDialogue("📋 Papan Berita Desa", msg, [{ label: "Tutup", onClick: closeModals }]);
   }
 
+  const VILLAGE_SOCIAL_DEFS = {
+    sari: {
+      name: "Bu Sari",
+      title: "🍞 Bu Sari — Koki Kedai",
+      loved: ["strawberry", "jam", "pumpkin", "berry_pie"],
+      liked: ["milk", "egg", "cheese", "corn", "melon"],
+      lovedHint: "Stroberi, Selai, Labu Emas, Pai Spesial",
+      perkLabel: "Diskon 15% di Kedai Bu Sari",
+      events: {
+        2: {
+          title: "💗 Cutscene: Resep Rahasia Dapur (2❤️)",
+          steps: [
+            "Bu Sari melambai dari balik meja kayu kedainya sambil tersenyum lebar. Aroma pai hangat langsung memenuhi alun-alun desa.",
+            "\"Aku lagi mencoba resep baru—Pai Spesial madu lembah! Karena kamu rajin mampir, tolong jadi pencicip pertamaku ya?\"",
+            "Kamu mencicipi sepotong pai hangat. Manisnya pas dan langsung bikin tubuh terasa segar! Bu Sari memberimu 1 Pai Spesial untuk bekal.",
+          ],
+          rewardText: "🎁 Hadiah: +1 Pai Spesial Lembah & +25 Stamina!",
+          grant: () => {
+            state.foods.berry_pie = (state.foods.berry_pie || 0) + 1;
+            state.stamina = Math.min(MAX_STAMINA, state.stamina + 25);
+          },
+        },
+        4: {
+          title: "💖 Cutscene: Sahabat Koki Lembah (4❤️)",
+          steps: [
+            "Menjelang senja, Bu Sari mengajakmu duduk di depan kedai dan membuka buku resep usang berhias pita merah.",
+            "\"Dulu ibuku selalu bilang masakan paling enak dibuat untuk sahabat dekat. Mulai sekarang, semua menu di kedaiku kudiskon khusus buatmu!\"",
+            "Ikatan persahabatanmu dengan Bu Sari makin erat. Diskon permanen 15% di Kedai Bu Sari kini aktif!",
+          ],
+          rewardText: "✨ Perk Permanen Aktif: Diskon 15% di Kedai Bu Sari!",
+          grant: () => {
+            state.socialPerks.bakeryDiscount = true;
+          },
+        },
+      },
+    },
+    bima: {
+      name: "Pandai Besi Bima",
+      title: "⚒️ Pandai Besi Bima",
+      loved: ["crystal", "gold_ore", "golden_stew"],
+      liked: ["copper", "cheese", "koi", "omelette"],
+      lovedHint: "Kristal, Bijih Emas, Semur Labu",
+      perkLabel: "+15% XP Mining & Combat",
+      events: {
+        2: {
+          title: "💗 Cutscene: Sisa Tempaan Gua (2❤️)",
+          steps: [
+            "Suara denting palu berhenti saat Bima melihatmu datang. Ia menyeka keringat sambil tertawa kecil.",
+            "\"Aku jarang melihat petani yang berani masuk jauh ke Gua Tambang sepertimu! Nih, aku sisihkan beberapa bijih bagus buatmu.\"",
+            "Bima menyerahkan kantong kulit berisi Tembaga dan Bijih Emas mengilap.",
+          ],
+          rewardText: "🎁 Hadiah: +2 Tembaga & +1 Bijih Emas!",
+          grant: () => {
+            state.ores.copper = (state.ores.copper || 0) + 2;
+            state.ores.gold_ore = (state.ores.gold_ore || 0) + 1;
+          },
+        },
+        4: {
+          title: "💖 Cutscene: Rekan Tempa Terbaik (4❤️)",
+          steps: [
+            "Bima mengajakmu ke dekat tungku api dan menunjukkan cara memegang beliung serta pedang agar tidak cepat lelah.",
+            "\"Tanganmu sekarang sudah sekuat penambang sejati! Pakai teknik napas ini tiap kali menambang atau bertarung di lantai dalam.\"",
+            "Tips berharga dari Bima membuatmu belajar lebih cepat. Perk +15% XP Mining & Combat kini aktif permanen!",
+          ],
+          rewardText: "✨ Perk Permanen Aktif: +15% XP Mining & Combat!",
+          grant: () => {
+            state.socialPerks.bimaMastery = true;
+          },
+        },
+      },
+    },
+    lani: {
+      name: "Nenek Lani",
+      title: "👵 Nenek Lani — Tetua Desa",
+      loved: ["herbal_tea", "koi", "yam", "jam"],
+      liked: ["turnip", "egg", "milk", "carp", "catfish"],
+      lovedHint: "Teh Herbal, Koi Emas, Ubi Ungu, Selai",
+      perkLabel: "+10 Max HP Permanen",
+      events: {
+        2: {
+          title: "💗 Cutscene: Benih Warisan (2❤️)",
+          steps: [
+            "Nenek Lani duduk tenang di dekat air mancur alun-alun. Ia memandangimu dengan mata hangat penuh kenangan.",
+            "\"Kamu mengingatkanku pada masa muda dulu... Ini, nenek simpan beberapa benih pilihan sesuai musim. Tanam dengan sepenuh hati ya.\"",
+            "Ia menyerahkan 3 bungkus benih musiman yang masih segar.",
+          ],
+          rewardText: "🎁 Hadiah: +3 Benih Musiman!",
+          grant: () => {
+            const { season } = getSeasonInfo();
+            const pick = season.id === "summer" ? "melon" : season.id === "autumn" ? "yam" : "strawberry";
+            state.seeds[pick] = (state.seeds[pick] || 0) + 3;
+          },
+        },
+        4: {
+          title: "💖 Cutscene: Restu Tetua Lembah (4❤️)",
+          steps: [
+            "Angin sore berembus lembut di sekitar Patung Panen. Nenek Lani menggenggam tanganmu sambil tersenyum tenang.",
+            "\"Terima kasih sudah membuat Desa Lembah kembali hidup dan hangat. Ini ramuan herbal terbaikku—jaga kesehatanmu selalu ya, Nak.\"",
+            "Tubuhmu terasa lebih bugar dari sebelumnya. Maksimum HP bertambah +10 permanen dan kamu mendapat 2 Teh Herbal Madu!",
+          ],
+          rewardText: "✨ Perk Permanen Aktif: +10 Max HP & +2 Teh Herbal!",
+          grant: () => {
+            state.socialPerks.laniBlessing = true;
+            state.foods.herbal_tea = (state.foods.herbal_tea || 0) + 2;
+            state.hp = Math.min(getMaxHp(), state.hp + 10);
+          },
+        },
+      },
+    },
+  };
+
+  function getVillageNpcSocial(npcId) {
+    if (!state.villageSocial) state.villageSocial = {};
+    if (!state.villageSocial[npcId]) {
+      state.villageSocial[npcId] = { points: 0, talkedToday: false, giftedToday: false, seenEvents: [] };
+    }
+    return state.villageSocial[npcId];
+  }
+
+  function getVillageNpcHearts(npcId) {
+    const s = getVillageNpcSocial(npcId);
+    return Math.min(5, Math.floor((s.points || 0) / 20));
+  }
+
+  function formatHeartsBar(hearts) {
+    return "❤️".repeat(hearts) + "🤍".repeat(Math.max(0, 5 - hearts));
+  }
+
+  function getGiftItemName(id) {
+    if (ITEMS[id]) return `${ITEMS[id].icon || ""} ${ITEMS[id].name}`;
+    const extras = {
+      copper: "🪨 Tembaga",
+      gold_ore: "✨ Bijih Emas",
+      crystal: "💎 Kristal",
+      omelette: "🍳 Telur Dadar",
+      berry_pie: "🥧 Pai Spesial",
+      herbal_tea: "🍵 Teh Herbal",
+      golden_stew: "🍲 Semur Labu",
+    };
+    return extras[id] || id;
+  }
+
+  function playVillageHeartEvent(npc, heartTier, stepIdx = 0) {
+    const def = VILLAGE_SOCIAL_DEFS[npc.id];
+    const ev = def && def.events && def.events[heartTier];
+    if (!ev) return openVillagerDialogue(npc);
+    const s = getVillageNpcSocial(npc.id);
+    const isLast = stepIdx >= ev.steps.length - 1;
+
+    if (!isLast) {
+      openDialogue(ev.title, ev.steps[stepIdx], [
+        { label: "Lanjut ▶", cls: "green", onClick: () => playVillageHeartEvent(npc, heartTier, stepIdx + 1) },
+      ]);
+      return;
+    }
+
+    openDialogue(ev.title, `${ev.steps[stepIdx]}
+
+${ev.rewardText}`, [
+      {
+        label: "💖 Terima & Selesai",
+        cls: "green",
+        onClick: () => {
+          if (!s.seenEvents.includes(heartTier)) {
+            s.seenEvents.push(heartTier);
+            ev.grant();
+            AudioFX.upgrade();
+            spawnParticles(npc.x, npc.y - 24, "#f43f5e", 18);
+            spawnText(npc.x, npc.y - 44, `${heartTier}❤️ EVENT!`, "#fda4af");
+            saveState();
+            updateHUD();
+            showToast(`${ev.rewardText}`);
+          }
+          closeModals();
+        },
+      },
+    ]);
+  }
+
+  function checkAndTriggerVillageEvent(npc) {
+    const def = VILLAGE_SOCIAL_DEFS[npc.id];
+    const s = getVillageNpcSocial(npc.id);
+    const hearts = getVillageNpcHearts(npc.id);
+    for (const tier of [2, 4]) {
+      if (hearts >= tier && def.events[tier] && !s.seenEvents.includes(tier)) {
+        playVillageHeartEvent(npc, tier, 0);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function giveGiftToVillager(npc, sourceType, itemId) {
+    const def = VILLAGE_SOCIAL_DEFS[npc.id];
+    const s = getVillageNpcSocial(npc.id);
+    if (s.giftedToday) {
+      showToast(`Kamu sudah memberi hadiah ke ${def.name} hari ini!`);
+      return openVillagerDialogue(npc);
+    }
+
+    if (sourceType === "basket") {
+      if ((state.basket[itemId] || 0) <= 0) return;
+      state.basket[itemId] -= 1;
+    } else if (sourceType === "ores") {
+      if ((state.ores[itemId] || 0) <= 0) return;
+      state.ores[itemId] -= 1;
+    } else if (sourceType === "foods") {
+      if ((state.foods[itemId] || 0) <= 0) return;
+      state.foods[itemId] -= 1;
+    }
+
+    let pts = 8;
+    let react = `\"Wah, terima kasih hadiahnya! Aku menghargainya.\"`;
+    if (def.loved.includes(itemId)) {
+      pts = 25;
+      react = `\"Astaga, ini favoritku! Kamu baik banget sih!\" (❤️ FAVORIT +25)`;
+    } else if (def.liked.includes(itemId)) {
+      pts = 14;
+      react = `\"Oh! Aku suka sekali ini, makasih banyak ya!\" (💛 Suka +14)`;
+    } else {
+      react = `\"Terima kasih sudah repot-repot membawakan ini!\" (+8)`;
+    }
+
+    s.points = Math.min(100, (s.points || 0) + pts);
+    s.giftedToday = true;
+    AudioFX.harvest();
+    spawnParticles(npc.x, npc.y - 24, "#fb7185", pts >= 25 ? 16 : 9);
+    spawnText(npc.x, npc.y - 42, `+${pts}❤️`, "#fda4af");
+    saveState();
+    updateHUD();
+
+    if (checkAndTriggerVillageEvent(npc)) return;
+
+    const hearts = getVillageNpcHearts(npc.id);
+    openDialogue(
+      def.title,
+      `${react}
+
+Hubungan: ${formatHeartsBar(hearts)} (${s.points}/100 poin)`,
+      [{ label: "OK", cls: "green", onClick: () => openVillagerDialogue(npc) }]
+    );
+  }
+
+  function openVillageGiftModal(npc) {
+    const def = VILLAGE_SOCIAL_DEFS[npc.id];
+    const s = getVillageNpcSocial(npc.id);
+    if (s.giftedToday) {
+      return openDialogue(def.title, `Kamu sudah memberi hadiah kepada ${def.name} hari ini. Kembali besok ya!`, [
+        { label: "Kembali", onClick: () => openVillagerDialogue(npc) },
+      ]);
+    }
+
+    const candidates = [];
+    Object.entries(state.basket || {}).forEach(([id, qty]) => {
+      if (qty > 0) candidates.push({ source: "basket", id, qty });
+    });
+    Object.entries(state.ores || {}).forEach(([id, qty]) => {
+      if (qty > 0) candidates.push({ source: "ores", id, qty });
+    });
+    Object.entries(state.foods || {}).forEach(([id, qty]) => {
+      if (qty > 0) candidates.push({ source: "foods", id, qty });
+    });
+
+    // Urutkan agar item favorit NPC tampil paling atas
+    candidates.sort((a, b) => {
+      const score = (x) => (def.loved.includes(x.id) ? 2 : def.liked.includes(x.id) ? 1 : 0);
+      return score(b) - score(a);
+    });
+
+    const choices = candidates.slice(0, 6).map((c) => {
+      const tag = def.loved.includes(c.id) ? " ⭐Favorit" : def.liked.includes(c.id) ? " 👍Suka" : "";
+      return {
+        label: `Beri ${getGiftItemName(c.id)} (×${c.qty})${tag}`,
+        cls: def.loved.includes(c.id) ? "green" : "",
+        onClick: () => giveGiftToVillager(npc, c.source, c.id),
+      };
+    });
+    choices.push({ label: "Batal", onClick: () => openVillagerDialogue(npc) });
+
+    const msg = candidates.length === 0
+      ? `Tasmu sedang kosong! Panen tanaman, tambang bijih, atau masak makanan dulu untuk diberikan kepada ${def.name}.
+
+💡 Favorit ${def.name}: ${def.lovedHint}`
+      : `Pilih hadiah untuk ${def.name}:
+💡 Favorit: ${def.lovedHint}`;
+    openDialogue(`🎁 Beri Hadiah ke ${def.name}`, msg, choices);
+  }
+
   const villagerTalkIdx = { sari: 0, bima: 0, lani: 0 };
 
   function openVillagerDialogue(npc, chatStep = null) {
     // Pause NPC & hadapkan ke pemain saat diajak bicara
     npc.waitTimer = 4.5;
     npc.talkFacing = Math.abs(player.x - npc.x) > 22 ? (player.x < npc.x ? "left" : "right") : "down";
+    const def = VILLAGE_SOCIAL_DEFS[npc.id];
+    const s = getVillageNpcSocial(npc.id);
+
+    // Tambah poin ngobrol harian otomatis (1x/hari)
+    if (!s.talkedToday) {
+      s.talkedToday = true;
+      s.points = Math.min(100, (s.points || 0) + 6);
+      spawnText(npc.x, npc.y - 40, "+6❤️", "#fda4af");
+      saveState();
+      if (checkAndTriggerVillageEvent(npc)) return;
+    } else if (chatStep === null && checkAndTriggerVillageEvent(npc)) {
+      return;
+    }
+
+    const hearts = getVillageNpcHearts(npc.id);
+    const heartHeader = `${formatHeartsBar(hearts)} (${s.points}/100)
+`;
     const { season, isFestival } = getSeasonInfo();
     const donatedGoal = (state.villageDonation || 0) >= 2500;
     const hasAutoCrop = !!(state.autoCropper && state.autoCropper.owned);
@@ -8258,8 +8906,9 @@
         `Tips dari koki: susu dari sapi perah kalau diolah dulu di Mesin Keju harganya jauh lebih tinggi lho!`,
       ];
       const idx = chatStep !== null ? chatStep % lines.length : (villagerTalkIdx.sari++ % lines.length);
-      return openDialogue("🍞 Bu Sari — Koki Kedai", lines[idx], [
-        { label: "🍞 Belanja di Kedai", cls: "green", onClick: () => openBakeryModal() },
+      return openDialogue(def.title, heartHeader + lines[idx], [
+        { label: s.giftedToday ? "✅ Sudah Diberi Hadiah" : "🎁 Beri Hadiah", cls: s.giftedToday ? "" : "green", disabled: s.giftedToday, onClick: () => openVillageGiftModal(npc) },
+        { label: "🍞 Belanja di Kedai", onClick: () => openBakeryModal() },
         { label: "💬 Ngobrol Lagi", onClick: () => openVillagerDialogue(npc, idx + 1) },
         { label: "Tutup", onClick: closeModals },
       ]);
@@ -8275,8 +8924,9 @@
         `Kalau mau aksesori penambah kecepatan lari, Sepatu Angin Lembah bakal bikin perjalanan kebun-desa terasa kilat.`,
       ];
       const idx = chatStep !== null ? chatStep % lines.length : (villagerTalkIdx.bima++ % lines.length);
-      return openDialogue("⚒️ Pandai Besi Bima", lines[idx], [
-        { label: "⚒️ Buka Bengkel Tempa & Mesin", cls: "green", onClick: () => openBuildModal() },
+      return openDialogue(def.title, heartHeader + lines[idx], [
+        { label: s.giftedToday ? "✅ Sudah Diberi Hadiah" : "🎁 Beri Hadiah", cls: s.giftedToday ? "" : "green", disabled: s.giftedToday, onClick: () => openVillageGiftModal(npc) },
+        { label: "⚒️ Buka Bengkel Tempa & Mesin", onClick: () => openBuildModal() },
         { label: "💬 Ngobrol Lagi", onClick: () => openVillagerDialogue(npc, idx + 1) },
         { label: "Tutup", onClick: closeModals },
       ]);
@@ -8293,8 +8943,9 @@
         : `Pelan-pelan saja membangun kebunnya, Nak. Tani, ternak, memancing, dan menambang—semua keahlianmu akan terbayar manis nanti.`,
     ];
     const idx = chatStep !== null ? chatStep % lines.length : (villagerTalkIdx.lani++ % lines.length);
-    openDialogue("👵 Nenek Lani — Tetua Desa", lines[idx], [
-      { label: "💬 Ngobrol Lagi", cls: "green", onClick: () => openVillagerDialogue(npc, idx + 1) },
+    openDialogue(def.title, heartHeader + lines[idx], [
+      { label: s.giftedToday ? "✅ Sudah Diberi Hadiah" : "🎁 Beri Hadiah", cls: s.giftedToday ? "" : "green", disabled: s.giftedToday, onClick: () => openVillageGiftModal(npc) },
+      { label: "💬 Ngobrol Lagi", onClick: () => openVillagerDialogue(npc, idx + 1) },
       { label: "Tutup", onClick: closeModals },
     ]);
   }
@@ -8576,7 +9227,8 @@
       ctx.fillStyle = donatedGoal ? "#eab308" : "#94a3b8";
       ctx.fillRect(dx + 12, dy + 6, 24, 34);
     }
-    drawWorldLabel(dx + 24, dy - 22, donatedGoal ? "🏆 TERCAPAI! (+12%)" : `🏆 DONASI (${state.villageDonation || 0}/2500G)`, "rgba(113, 63, 18, 0.92)");
+    const bDone = typeof countCompletedBundles === "function" ? countCompletedBundles() : 0;
+    drawWorldLabel(dx + 24, dy - 22, donatedGoal && bDone >= 4 ? "👑 DESA SEMPURNA!" : `🏛️ BUNDLE ${bDone}/4 · DONASI`, "rgba(113, 63, 18, 0.92)");
 
     // 7. Penanda Gerbang Kembali ke Kebun
     drawWorldLabel(1.4 * TILE, 3.7 * TILE, "⬅️ KE KEBUN", "rgba(52, 84, 48, 0.94)");
@@ -8615,7 +9267,9 @@
         ctx.fillStyle = npc.hair;
         ctx.fillRect(npc.x - 9, npc.y - 31 - bob, 18, 8);
       }
-      drawWorldLabel(npc.x, npc.y - 48 - bob, npc.name, "rgba(38, 28, 20, 0.9)");
+      const nh = typeof getVillageNpcHearts === "function" ? getVillageNpcHearts(npc.id) : 0;
+      const hTxt = nh > 0 ? ` ${"❤️".repeat(nh)}` : "";
+      drawWorldLabel(npc.x, npc.y - 48 - bob, `${npc.name}${hTxt}`, "rgba(38, 28, 20, 0.9)");
     }
 
     drawTargetCursor();
@@ -8688,18 +9342,28 @@
         if (plot.crop && CROPS[plot.crop] && plot.growth >= CROPS[plot.crop].days) {
           const cid = plot.crop;
           const cropDef = CROPS[cid];
-          if (basketCount < basketCap) {
-            state.basket[cid] = (state.basket[cid] || 0) + 1;
-            basketCount += 1;
-          } else {
-            const val = getItemSellPrice(cid);
-            state.gold += val;
-            soldGold += val;
-            updateQuests("sell_gold", val);
+          const bonusQty = state.bundlePerks && state.bundlePerks.greenhouse && Math.random() < 0.20 ? 2 : 1;
+          for (let hq = 0; hq < bonusQty; hq++) {
+            const qTier = typeof rollCropQuality === "function" ? rollCropQuality() : "normal";
+            if (basketCount < basketCap) {
+              state.basket[cid] = (state.basket[cid] || 0) + 1;
+              basketCount += 1;
+              if (qTier !== "normal") {
+                if (!state.cropQuality) state.cropQuality = {};
+                if (!state.cropQuality[cid]) state.cropQuality[cid] = { silver: 0, gold: 0 };
+                state.cropQuality[cid][qTier] = (state.cropQuality[cid][qTier] || 0) + 1;
+              }
+            } else {
+              const qMult = qTier === "gold" ? 1.5 : qTier === "silver" ? 1.25 : 1;
+              const val = Math.round(getItemSellPrice(cid) * qMult);
+              state.gold += val;
+              soldGold += val;
+              updateQuests("sell_gold", val);
+            }
           }
           harvested += 1;
           state.autoCropper.totalHarvested = (state.autoCropper.totalHarvested || 0) + 1;
-          if (typeof addSkillXp === "function") addSkillXp("farming", 6);
+          if (typeof gainSkillXp === "function") gainSkillXp("farming", 6);
           updateQuests("harvest_any", 1);
           updateQuests("harvest_crop", 1, cid);
 
@@ -8866,6 +9530,824 @@
           return;
         }
       }
+    }
+  };
+
+
+  // =========================================================
+  // PATCH V13: TOMBOL FAST TRAVEL (BATU TELEPORT)
+  // =========================================================
+  (function initFastTravelUI() {
+    const hudRight = document.querySelector(".hud-right") || document.getElementById("top-hud") || document.body;
+    if (!document.getElementById("btn-fast-travel")) {
+      const btn = document.createElement("button");
+      btn.id = "btn-fast-travel";
+      btn.className = "hud-btn hidden";
+      btn.title = "Batu Teleport — Fast Travel (Kebun / Desa / Gua)";
+      btn.textContent = "🧭 Warp";
+      btn.style.cssText = "background:rgba(14,116,144,0.92);color:#e0f2fe;border:1px solid #67e8f9;border-radius:8px;padding:4px 9px;font-weight:700;cursor:pointer;";
+      btn.addEventListener("click", () => {
+        if (!isSleeping && !activeModal) openFastTravelModal();
+      });
+      hudRight.appendChild(btn);
+    }
+    syncFastTravelButton();
+  })();
+
+
+  // =========================================================
+  // PATCH V14: KUALITAS PANEN (PERAK / EMAS) & FORAGING HARIAN
+  // =========================================================
+  const FORAGE_POOL = {
+    spring: [
+      { id: "wild_flower", name: "Bunga Liar", icon: "🌸", gold: 28, stamina: 12, color: "#f9a8d4" },
+      { id: "forest_shroom", name: "Jamur Hutan", icon: "🍄", gold: 34, stamina: 18, color: "#fca5a5" },
+    ],
+    summer: [
+      { id: "wild_berry", name: "Beri Liar", icon: "🫐", gold: 36, stamina: 20, color: "#93c5fd" },
+      { id: "sun_bloom", name: "Bunga Matahari", icon: "🌻", gold: 40, stamina: 14, color: "#fde047" },
+    ],
+    autumn: [
+      { id: "walnut", name: "Kacang Kenari", icon: "🌰", gold: 42, stamina: 22, color: "#d97706" },
+      { id: "gold_shroom", name: "Jamur Emas", icon: "🍄", gold: 52, stamina: 26, color: "#facc15" },
+    ],
+  };
+
+  function rollCropQuality() {
+    const fmLv = (state.skills && state.skills.farming && state.skills.farming.lv) || 1;
+    const ghBonus = state.bundlePerks && state.bundlePerks.greenhouse ? 0.05 : 0;
+    const goldChance = Math.min(0.45, 0.05 + (fmLv - 1) * 0.015 + ghBonus);
+    const silverChance = Math.min(0.45, 0.12 + (fmLv - 1) * 0.025 + ghBonus);
+    const r = Math.random();
+    if (r < goldChance) return "gold";
+    if (r < goldChance + silverChance) return "silver";
+    return "normal";
+  }
+
+  function spawnDailyForage(force = false) {
+    if (!state.forage) state.forage = { day: 0, farm: [], village: [], totalCollected: 0 };
+    if (!force && state.forage.day === state.day) return;
+
+    const { season } = getSeasonInfo();
+    const pool = FORAGE_POOL[season.id] || FORAGE_POOL.spring;
+
+    // Spot rumput terbuka yang aman & mudah terlihat di Kebun (kiri/tengah/selatan/jalur timur)
+    const farmCandidates = [
+      [1, 10], [3, 11], [10, 12], [13, 11], [14, 4], [15, 5], [16, 10], [18, 11], [20, 4], [21, 5],
+      [11, 4], [14, 13], [17, 13], [22, 9], [1, 12],
+    ];
+    // Spot rumput terbuka di Desa Lembah
+    const villageCandidates = [
+      [3, 7], [4, 10], [8, 12], [9, 6], [10, 13], [15, 6], [16, 12], [17, 6], [21, 8], [22, 10],
+      [8, 5], [15, 13], [22, 5],
+    ];
+
+    const pickSpots = (arr, count) => {
+      const shuffled = [...arr].sort(() => Math.random() - 0.5);
+      return shuffled.slice(0, count).map(([x, y]) => {
+        const def = pool[Math.floor(Math.random() * pool.length)];
+        return { x, y, ...def };
+      });
+    };
+
+    state.forage.day = state.day;
+    state.forage.farm = pickSpots(farmCandidates, 3);
+    state.forage.village = pickSpots(villageCandidates, 3);
+  }
+
+  function collectForageAt(zoneName, idx) {
+    if (!state.forage || !Array.isArray(state.forage[zoneName])) return false;
+    const item = state.forage[zoneName][idx];
+    if (!item) return false;
+    state.forage[zoneName].splice(idx, 1);
+
+    state.gold += item.gold;
+    state.stamina = Math.min(MAX_STAMINA, state.stamina + item.stamina);
+    state.forage.totalCollected = (state.forage.totalCollected || 0) + 1;
+    if (typeof gainSkillXp === "function") gainSkillXp("farming", 8);
+
+    const wx = (item.x + 0.5) * TILE;
+    const wy = (item.y + 0.5) * TILE;
+    AudioFX.harvest();
+    spawnParticles(wx, wy, item.color || "#fde047", 12);
+    spawnText(wx, wy - 10, `${item.icon} +${item.gold}G +${item.stamina}⚡`, "#fef08a");
+    saveState();
+    updateHUD();
+    showToast(`🌿 Memungut ${item.name}! (+${item.gold}G & +${item.stamina} Stamina)`);
+    return true;
+  }
+
+  function drawForageList(list, timeSec) {
+    if (!Array.isArray(list) || list.length === 0) return;
+    for (const f of list) {
+      const wx = (f.x + 0.5) * TILE;
+      const wy = (f.y + 0.5) * TILE;
+      const bob = Math.sin(timeSec * 3.2 + f.x + f.y) * 2.5;
+      const glowA = 0.22 + 0.2 * Math.sin(timeSec * 4 + f.x);
+      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      ctx.beginPath();
+      ctx.ellipse(wx, wy + 12, 12, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(254, 240, 138, ${glowA.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(wx, wy + bob, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = "22px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(f.icon, wx, wy + bob);
+    }
+    ctx.textBaseline = "alphabetic";
+  }
+
+  // Gambar item forage harian di Kebun
+  const _v14OrigDrawBuildings = drawBuildings;
+  drawBuildings = function (timeSec) {
+    _v14OrigDrawBuildings(timeSec);
+    if (currentZone === "farm" && state.forage) {
+      drawForageList(state.forage.farm, timeSec);
+    }
+  };
+
+  // Gambar item forage harian di Desa Lembah
+  const _v14OrigRenderVillage = zoneHooks.renderVillage;
+  zoneHooks.renderVillage = function (timeSec) {
+    _v14OrigRenderVillage(timeSec);
+    if (state.forage) {
+      drawForageList(state.forage.village, timeSec);
+    }
+  };
+
+  // Klik item forage langsung pungut
+  const _v14OrigInteract = interactTile;
+  interactTile = function (tx, ty) {
+    if (!isSleeping && !activeModal && (currentZone === "farm" || currentZone === "village")) {
+      const list = state.forage && state.forage[currentZone];
+      if (Array.isArray(list)) {
+        const idx = list.findIndex((f) => f.x === tx && f.y === ty);
+        if (idx >= 0) {
+          collectForageAt(currentZone, idx);
+          return;
+        }
+      }
+    }
+    _v14OrigInteract(tx, ty);
+  };
+
+  // Jalan melewati item forage -> otomatis terpungut!
+  const _v14OrigUpdate = update;
+  update = function (dt) {
+    _v14OrigUpdate(dt);
+    if (isSleeping || activeModal) return;
+    if (currentZone === "farm" || currentZone === "village") {
+      const list = state.forage && state.forage[currentZone];
+      if (Array.isArray(list) && list.length > 0) {
+        for (let i = list.length - 1; i >= 0; i--) {
+          const fx = (list[i].x + 0.5) * TILE;
+          const fy = (list[i].y + 0.5) * TILE;
+          if (Math.hypot(player.x - fx, player.y - fy) < 28) {
+            collectForageAt(currentZone, i);
+          }
+        }
+      }
+    }
+  };
+
+  // Inisialisasi forage hari pertama bila belum ada
+  spawnDailyForage(false);
+
+
+  // =========================================================
+  // PATCH V15: ATMOSFER, CUACA DINAMIS, KUNANG-KUNANG & AMBIENT AUDIO
+  // =========================================================
+  const WORLD_W_PX = 26 * TILE;
+  const WORLD_H_PX = 18 * TILE;
+
+  // 1. Partikel Atmosfer (Kunang-kunang malam, kelopak/daun musiman, kupu-kupu siang, cipratan hujan)
+  const fireflies = Array.from({ length: 24 }, (_, i) => ({
+    x: Math.random() * WORLD_W_PX,
+    y: Math.random() * WORLD_H_PX,
+    phase: Math.random() * Math.PI * 2,
+    speedX: (Math.random() - 0.5) * 18,
+    speedY: (Math.random() - 0.5) * 14,
+    size: 2.2 + (i % 3) * 0.6,
+  }));
+
+  const seasonLeaves = Array.from({ length: 20 }, () => ({
+    x: Math.random() * WORLD_W_PX,
+    y: Math.random() * WORLD_H_PX,
+    vx: 14 + Math.random() * 18,
+    vy: 16 + Math.random() * 20,
+    sway: Math.random() * Math.PI * 2,
+    size: 3 + Math.random() * 2.5,
+  }));
+
+  const butterflies = Array.from({ length: 5 }, (_, i) => ({
+    x: (4 + i * 4) * TILE,
+    y: (5 + (i % 3) * 3) * TILE,
+    phase: Math.random() * Math.PI * 2,
+    dir: i % 2 === 0 ? 1 : -1,
+    color: i % 2 === 0 ? "#fde047" : "#f9a8d4",
+  }));
+
+  const rainSplashes = Array.from({ length: 16 }, () => ({
+    x: Math.random() * WORLD_W_PX,
+    y: Math.random() * WORLD_H_PX,
+    t: Math.random(),
+  }));
+
+  // 2. Web Audio Ambient Synthesizer (Hujan, Air Mancur, Jangkrik Malam)
+  const AmbientAudio = (() => {
+    let ac = null;
+    let rainGain = null;
+    let waterGain = null;
+    let cricketTimer = 0;
+    let unlocked = false;
+    let muted = false;
+
+    function ensureCtx() {
+      if (ac) return ac;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      ac = new AudioCtx();
+
+      // Pink-ish noise buffer untuk suara hujan & air mancur
+      const len = ac.sampleRate * 2;
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + white * 0.029;
+        b1 = 0.985 * b1 + white * 0.032;
+        b2 = 0.950 * b2 + white * 0.048;
+        data[i] = (b0 + b1 + b2 + white * 0.18) * 0.35;
+      }
+
+      // Layer Hujan (Low-pass lembut)
+      const rainSrc = ac.createBufferSource();
+      rainSrc.buffer = buf;
+      rainSrc.loop = true;
+      const rainFilter = ac.createBiquadFilter();
+      rainFilter.type = "bandpass";
+      rainFilter.frequency.value = 1150;
+      rainFilter.Q.value = 0.7;
+      rainGain = ac.createGain();
+      rainGain.gain.value = 0;
+      rainSrc.connect(rainFilter);
+      rainFilter.connect(rainGain);
+      rainGain.connect(ac.destination);
+      rainSrc.start();
+
+      // Layer Air Mancur (High shimmer lembut)
+      const waterSrc = ac.createBufferSource();
+      waterSrc.buffer = buf;
+      waterSrc.loop = true;
+      const waterFilter = ac.createBiquadFilter();
+      waterFilter.type = "bandpass";
+      waterFilter.frequency.value = 1900;
+      waterFilter.Q.value = 1.2;
+      waterGain = ac.createGain();
+      waterGain.gain.value = 0;
+      waterSrc.connect(waterFilter);
+      waterFilter.connect(waterGain);
+      waterGain.connect(ac.destination);
+      waterSrc.start();
+
+      return ac;
+    }
+
+    function playCricketChirp() {
+      if (!ac || muted || ac.state !== "running") return;
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(3850 + Math.random() * 250, now);
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(0.012, now + 0.02);
+      g.gain.linearRampToValueAtTime(0, now + 0.08);
+      osc.connect(g);
+      g.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    }
+
+    function unlock() {
+      if (unlocked) return;
+      unlocked = true;
+      const c = ensureCtx();
+      if (c && c.state === "suspended") c.resume().catch(() => {});
+    }
+
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock, { passive: true });
+
+    const btnMuteEl = document.getElementById("btn-mute");
+    if (btnMuteEl) {
+      btnMuteEl.addEventListener("click", () => {
+        muted = btnMuteEl.textContent === "🔇";
+      });
+    }
+
+    function update(dt) {
+      if (!unlocked || !ac || !rainGain || !waterGain) return;
+      if (muted || currentZone === "mine" || currentZone === "home") {
+        rainGain.gain.setTargetAtTime(0, ac.currentTime, 0.25);
+        waterGain.gain.setTargetAtTime(0, ac.currentTime, 0.25);
+        return;
+      }
+
+      // Hujan saat cuaca rain di luar ruangan
+      const rainTarget = state.weather === "rain" ? 0.14 : 0;
+      rainGain.gain.setTargetAtTime(rainTarget, ac.currentTime, 0.35);
+
+      // Air mancur lembut saat dekat alun-alun Desa Lembah
+      let waterTarget = 0;
+      if (currentZone === "village" && state.weather !== "rain") {
+        const dist = Math.hypot(player.x - 12.5 * TILE, player.y - 8.5 * TILE);
+        if (dist < 6.5 * TILE) {
+          waterTarget = Math.max(0, (1 - dist / (6.5 * TILE)) * 0.12);
+        }
+      }
+      waterGain.gain.setTargetAtTime(waterTarget, ac.currentTime, 0.25);
+
+      // Jangkrik halus di malam cerah
+      if (state.weather !== "rain" && state.minutes >= 18.5 * 60) {
+        cricketTimer -= dt;
+        if (cricketTimer <= 0) {
+          cricketTimer = 2.8 + Math.random() * 3.5;
+          playCricketChirp();
+        }
+      }
+    }
+
+    return { update };
+  })();
+
+  // 3. Update & Render Efek Atmosfer
+  const _v15OrigUpdate = update;
+  update = function (dt) {
+    _v15OrigUpdate(dt);
+    AmbientAudio.update(dt);
+
+    if (currentZone === "mine" || currentZone === "home") return;
+
+    // Gerak kunang-kunang
+    for (const f of fireflies) {
+      f.phase += dt * 3.1;
+      f.x += (f.speedX + Math.sin(f.phase * 0.7) * 8) * dt;
+      f.y += (f.speedY + Math.cos(f.phase * 0.5) * 8) * dt;
+      if (f.x < 0) f.x = WORLD_W_PX;
+      if (f.x > WORLD_W_PX) f.x = 0;
+      if (f.y < 0) f.y = WORLD_H_PX;
+      if (f.y > WORLD_H_PX) f.y = 0;
+    }
+
+    // Gerak kelopak bunga / daun musiman
+    for (const l of seasonLeaves) {
+      l.sway += dt * 2.4;
+      l.x += (l.vx + Math.sin(l.sway) * 14) * dt;
+      l.y += l.vy * dt;
+      if (l.y > WORLD_H_PX + 10) {
+        l.y = -10;
+        l.x = Math.random() * WORLD_W_PX;
+      }
+      if (l.x > WORLD_W_PX + 10) l.x = -10;
+    }
+
+    // Gerak kupu-kupu siang cerah
+    for (const b of butterflies) {
+      b.phase += dt * 9;
+      b.x += Math.cos(b.phase * 0.12) * 24 * dt * b.dir;
+      b.y += Math.sin(b.phase * 0.19) * 16 * dt;
+      if (b.x < TILE * 2 || b.x > WORLD_W_PX - TILE * 2) b.dir *= -1;
+      b.y = Math.max(TILE * 2, Math.min(WORLD_H_PX - TILE * 2, b.y));
+    }
+
+    // Cipratan hujan di tanah
+    if (state.weather === "rain") {
+      for (const s of rainSplashes) {
+        s.t += dt * 2.4;
+        if (s.t >= 1) {
+          s.t = 0;
+          s.x = Math.random() * WORLD_W_PX;
+          s.y = Math.random() * WORLD_H_PX;
+        }
+      }
+    }
+  };
+
+  const _v15OrigDrawFX = drawFXAndLighting;
+  drawFXAndLighting = function (timeSec = 0) {
+    _v15OrigDrawFX(timeSec);
+    if (currentZone === "mine" || currentZone === "home") return;
+
+    const { season } = getSeasonInfo();
+    const isEvening = state.minutes >= 17.5 * 60;
+    const isSunnyDay = state.weather !== "rain" && !isEvening;
+
+    // A. Kelopak Bunga / Daun Musiman (Selalu lembut di Kebun & Desa saat cerah)
+    if (state.weather !== "rain") {
+      const leafColor = season.id === "spring" ? "rgba(249,168,212,0.72)"
+        : season.id === "autumn" ? "rgba(249,115,22,0.72)"
+        : "rgba(254,240,138,0.48)";
+      ctx.fillStyle = leafColor;
+      for (const l of seasonLeaves) {
+        ctx.save();
+        ctx.translate(l.x, l.y);
+        ctx.rotate(Math.sin(l.sway) * 0.7);
+        ctx.fillRect(-l.size / 2, -l.size / 3, l.size, l.size * 0.65);
+        ctx.restore();
+      }
+    }
+
+    // B. Kupu-kupu Siang Cerah (Spring/Summer)
+    if (isSunnyDay && (season.id === "spring" || season.id === "summer")) {
+      for (const b of butterflies) {
+        const wing = Math.abs(Math.sin(b.phase)) * 4 + 1;
+        ctx.fillStyle = b.color;
+        ctx.fillRect(b.x - wing, b.y - 2, wing, 4);
+        ctx.fillRect(b.x + 1, b.y - 2, wing, 4);
+      }
+    }
+
+    // C. Cipratan Riak Hujan & Lapisan Mendung Halus
+    if (state.weather === "rain") {
+      for (const s of rainSplashes) {
+        const alpha = (1 - s.t) * 0.55;
+        ctx.strokeStyle = `rgba(186, 230, 253, ${alpha.toFixed(2)})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.y, 2 + s.t * 8, 1 + s.t * 3.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // D. Kunang-kunang Malam Cerah
+    if (isEvening && state.weather !== "rain") {
+      for (const f of fireflies) {
+        const glow = 0.25 + 0.75 * Math.max(0, Math.sin(f.phase));
+        ctx.fillStyle = `rgba(190, 242, 100, ${(glow * 0.28).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.size * 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(254, 249, 195, ${(glow * 0.95).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // E. Kilau Air Kolam di Kebun
+    if (currentZone === "farm" && state.weather !== "rain") {
+      for (let i = 0; i < 4; i++) {
+        const gl = Math.max(0, Math.sin(timeSec * 2.8 + i * 1.9));
+        if (gl > 0.5) {
+          const px = (POND.x1 + 0.4 + (i * 0.65) % 2.4) * TILE;
+          const py = (POND.y1 + 0.5 + (i * 0.85) % 1.8) * TILE;
+          ctx.fillStyle = `rgba(255,255,255,${((gl - 0.5) * 1.4).toFixed(2)})`;
+          ctx.fillRect(px, py, 3, 2);
+        }
+      }
+    }
+  };
+
+
+  // =========================================================
+  // PATCH V16: INTERIOR RUMAH (MASUK RUMAH, DEKORASI & KASUR GANTI HARI)
+  // =========================================================
+  let lateNightWarnedDay = 0;
+
+  const HOME_COLS = 12;
+  const HOME_ROWS = 10;
+  const HOME_DOOR = { x1: 5, x2: 6, y: 9 };
+  const HOME_BED = { x1: 1, x2: 2, y1: 2, y2: 4 };
+  const HOME_STOVE = { x: 8, y: 2 };
+  const HOME_FRIDGE = { x: 10, y: 2 };
+  const HOME_FIREPLACE = { x1: 5, x2: 6, y: 1 };
+  const HOME_BOOKSHELF = { x: 3, y: 1 };
+  const HOME_TABLE = { x1: 7, x2: 9, y1: 5, y2: 6 };
+  const HOME_PLANTS = [{ x: 1, y: 7 }, { x: 10, y: 7 }];
+
+  function enterHome() {
+    closeModals();
+    setBuildMode(null);
+    currentZone = "home";
+    zoneTransitionCooldown = 0.7;
+    player.x = 6.0 * TILE;
+    player.y = 8.1 * TILE;
+    player.facing = "up";
+    cam.x = 0;
+    cam.y = 0;
+    AudioFX.plant();
+    showToast("🏠 Selamat datang di rumah! Klik 🛏️ Kasur untuk tidur & ganti hari.");
+  }
+
+  function leaveHome() {
+    currentZone = "farm";
+    zoneTransitionCooldown = 0.7;
+    player.x = (HOUSE.doorX + 0.5) * TILE;
+    player.y = (HOUSE.doorY + 1.35) * TILE;
+    player.facing = "down";
+    AudioFX.plant();
+    showToast("🌾 Keluar ke kebun!");
+  }
+
+  function isSolidHome(tx, ty) {
+    if (tx < 0 || tx >= HOME_COLS || ty < 0 || ty >= HOME_ROWS) return true;
+    // Pintu keluar bawah
+    if ((tx === HOME_DOOR.x1 || tx === HOME_DOOR.x2) && ty === HOME_DOOR.y) return false;
+    // Dinding keliling
+    if (tx === 0 || tx === HOME_COLS - 1 || ty <= 1 || ty === HOME_ROWS - 1) return true;
+    // Furnitur padat
+    if (inRect(tx, ty, HOME_BED)) return true;
+    if (tx === HOME_STOVE.x && ty === HOME_STOVE.y) return true;
+    if (tx === HOME_FRIDGE.x && ty === HOME_FRIDGE.y) return true;
+    if (inRect(tx, ty, HOME_TABLE)) return true;
+    if (HOME_PLANTS.some((p) => p.x === tx && p.y === ty)) return true;
+    return false;
+  }
+
+  // Override isSolidTile untuk mendukung zona home & pintu masuk rumah di kebun
+  const _v16OrigIsSolid = isSolidTile;
+  isSolidTile = function (tx, ty) {
+    if (currentZone === "home") return isSolidHome(tx, ty);
+    if (currentZone === "farm" && tx === HOUSE.doorX && ty === HOUSE.doorY) return false;
+    return _v16OrigIsSolid(tx, ty);
+  };
+
+  // Override interactTile untuk furnitur dalam rumah
+  const _v16OrigInteract = interactTile;
+  interactTile = function (tx, ty) {
+    if (isSleeping || activeModal) return;
+    if (currentZone === "home") {
+      if ((tx === HOME_DOOR.x1 || tx === HOME_DOOR.x2) && ty >= HOME_DOOR.y - 1) {
+        leaveHome();
+        return;
+      }
+      if (inRect(tx, ty, HOME_BED) || (tx >= 1 && tx <= 3 && ty >= 2 && ty <= 4)) {
+        openDialogue("🛏️ Kasur Nyaman", "Mau tidur sekarang untuk berganti ke hari berikutnya? HP & Stamina akan pulih penuh.", [
+          {
+            label: "🌙 Tidur & Ganti Hari",
+            cls: "green",
+            onClick: () => {
+              closeModals();
+              startSleep("Tidur nyenyak di kasur...");
+            },
+          },
+          { label: "Belum, masih mau aktivitas", onClick: closeModals },
+        ]);
+        return;
+      }
+      if (tx === HOME_STOVE.x && ty === HOME_STOVE.y) {
+        openCookModal();
+        return;
+      }
+      if (tx === HOME_FRIDGE.x && ty === HOME_FRIDGE.y) {
+        openCookModal();
+        return;
+      }
+      if (tx >= HOME_FIREPLACE.x1 && tx <= HOME_FIREPLACE.x2 && ty <= 2) {
+        AudioFX.cookStart();
+        spawnParticles(6 * TILE, 2 * TILE, "#fb923c", 10);
+        showToast("🔥 Perapian hangat sekali... cocok untuk melepas penat!");
+        return;
+      }
+      if (tx === HOME_BOOKSHELF.x && ty <= 2) {
+        const { season, isFestival } = getSeasonInfo();
+        openDialogue("📚 Rak Buku Lembah",
+          `Tips Hari Ini:
+• Musim: ${season.name}${isFestival ? ` (${season.festivalName}!)` : ""}
+• Cuaca sekarang: ${state.weather === "rain" ? "🌧️ Hujan (tanaman otomatis tersiram!)" : "☀️ Cerah"}
+• Ganti hari hanya terjadi saat kamu tidur di 🛏️ Kasur.`,
+          [{ label: "Tutup", onClick: closeModals }]
+        );
+        return;
+      }
+      if (inRect(tx, ty, HOME_TABLE)) {
+        showToast("☕ Meja makan kayu yang hangat dengan secangkir teh.");
+        return;
+      }
+      return;
+    }
+    _v16OrigInteract(tx, ty);
+  };
+
+  // Auto-masuk rumah dari kebun & auto-keluar dari pintu bawah dalam rumah
+  const _v16OrigUpdate = update;
+  update = function (dt) {
+    _v16OrigUpdate(dt);
+    if (isSleeping || activeModal || zoneTransitionCooldown > 0) return;
+
+    const ptx = Math.floor(player.x / TILE);
+    const pty = Math.floor(player.y / TILE);
+
+    if (currentZone === "farm" && ptx === HOUSE.doorX && pty === HOUSE.doorY && player.facing === "up") {
+      enterHome();
+      return;
+    }
+    if (currentZone === "home" && (ptx === HOME_DOOR.x1 || ptx === HOME_DOOR.x2) && player.y >= (HOME_DOOR.y - 0.15) * TILE) {
+      leaveHome();
+      return;
+    }
+  };
+
+  // Pastikan setelah bangun tidur di hari berikutnya, pemain bangun di samping kasur di dalam rumah!
+  const _v16OrigFinishSleep = typeof finishSleep === "function" ? finishSleep : null;
+  if (_v16OrigFinishSleep) {
+    finishSleep = function () {
+      _v16OrigFinishSleep();
+      currentZone = "home";
+      player.x = 3.5 * TILE;
+      player.y = 3.5 * TILE;
+      player.facing = "right";
+      cam.x = 0;
+      cam.y = 0;
+    };
+  }
+
+  // Renderer Interior Rumah Hangat & Cozy
+  zoneHooks.renderHome = function (timeSec) {
+    const hw = HOME_COLS * TILE;
+    const hh = HOME_ROWS * TILE;
+
+    // 1. Latar luar gelap hangat agar interior terasa seperti ruangan kabin
+    ctx.fillStyle = "#1c1410";
+    ctx.fillRect(-600, -600, hw + 1200, hh + 1200);
+
+    // 2. Lantai papan kayu hangat
+    for (let y = 2; y < HOME_ROWS - 1; y++) {
+      for (let x = 1; x < HOME_COLS - 1; x++) {
+        ctx.fillStyle = (x + y) % 2 === 0 ? "#b07d4b" : "#a37041";
+        ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+        ctx.strokeStyle = "rgba(68, 40, 20, 0.22)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x * TILE, y * TILE, TILE, TILE);
+      }
+    }
+
+    // 3. Dinding kayu & bingkai atas
+    ctx.fillStyle = "#6e472b";
+    ctx.fillRect(0, 0, hw, 2 * TILE);
+    ctx.fillStyle = "#e8d5b7"; // wallpaper krem lembut
+    ctx.fillRect(TILE, 14, hw - 2 * TILE, 2 * TILE - 22);
+    // List bawah dinding (wainscoting)
+    ctx.fillStyle = "#7c5233";
+    ctx.fillRect(TILE, 2 * TILE - 24, hw - 2 * TILE, 24);
+    // Bingkai samping & bawah
+    ctx.fillStyle = "#4d301d";
+    ctx.fillRect(0, 0, TILE, hh);
+    ctx.fillRect(hw - TILE, 0, TILE, hh);
+    ctx.fillRect(0, hh - TILE, hw, TILE);
+
+    // 4. Keset pintu keluar bawah
+    ctx.fillStyle = "#9a3412";
+    ctx.fillRect(HOME_DOOR.x1 * TILE + 4, (HOME_DOOR.y - 0.15) * TILE, 2 * TILE - 8, TILE * 0.72);
+    ctx.strokeStyle = "#fde68a";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(HOME_DOOR.x1 * TILE + 8, (HOME_DOOR.y - 0.15) * TILE + 4, 2 * TILE - 16, TILE * 0.72 - 8);
+    drawWorldLabel(6 * TILE, (HOME_DOOR.y - 0.45) * TILE, "🚪 KELUAR", "rgba(76, 48, 29, 0.92)");
+
+    // 5. Karpet tenun di tengah ruangan
+    ctx.fillStyle = "#881337";
+    ctx.fillRect(3.2 * TILE, 4.4 * TILE, 3.3 * TILE, 3.0 * TILE);
+    ctx.fillStyle = "#be123c";
+    ctx.fillRect(3.45 * TILE, 4.65 * TILE, 2.8 * TILE, 2.5 * TILE);
+    ctx.strokeStyle = "#fde68a";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(3.55 * TILE, 4.75 * TILE, 2.6 * TILE, 2.3 * TILE);
+
+    // 6. Jendela (bereaksi terhadap waktu & hujan!)
+    const isNight = state.minutes >= 18 * 60;
+    ctx.fillStyle = "#5c3a21";
+    ctx.fillRect(1.5 * TILE, 22, 1.2 * TILE, 46);
+    ctx.fillStyle = state.weather === "rain" ? "#475569" : isNight ? "#1e293b" : "#7dd3fc";
+    ctx.fillRect(1.5 * TILE + 5, 27, 1.2 * TILE - 10, 36);
+    ctx.strokeStyle = "#e8d5b7";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(2.1 * TILE, 27);
+    ctx.lineTo(2.1 * TILE, 63);
+    ctx.moveTo(1.5 * TILE + 5, 45);
+    ctx.lineTo(2.7 * TILE - 5, 45);
+    ctx.stroke();
+
+    // 7. Rak Buku
+    const bx = HOME_BOOKSHELF.x * TILE;
+    ctx.fillStyle = "#5c3a21";
+    ctx.fillRect(bx + 2, 16, TILE - 4, 2 * TILE - 20);
+    const bookColors = ["#ef4444", "#3b82f6", "#22c55e", "#eab308", "#a855f7"];
+    for (let row = 0; row < 3; row++) {
+      const ry = 24 + row * 22;
+      ctx.fillStyle = "#3f2715";
+      ctx.fillRect(bx + 6, ry, TILE - 12, 16);
+      for (let b = 0; b < 4; b++) {
+        ctx.fillStyle = bookColors[(row + b) % bookColors.length];
+        ctx.fillRect(bx + 8 + b * 8, ry + 3, 6, 12);
+      }
+    }
+    drawWorldLabel(bx + 24, 12, "📚 BUKU", "rgba(76,48,29,0.88)");
+
+    // 8. Perapian Batu dengan Api Menyala
+    const fpx = HOME_FIREPLACE.x1 * TILE;
+    ctx.fillStyle = "#64748b";
+    ctx.fillRect(fpx + 6, 14, 2 * TILE - 12, 2 * TILE - 14);
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(fpx + 20, 42, 2 * TILE - 40, 44);
+    // Api animasi
+    const flicker = Math.sin(timeSec * 12) * 3;
+    ctx.fillStyle = "#ea580c";
+    ctx.beginPath();
+    ctx.arc(fpx + TILE, 72, 15 + flicker * 0.4, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.arc(fpx + TILE, 74, 8 + flicker * 0.3, Math.PI, 0);
+    ctx.fill();
+    // Cahaya hangat perapian di lantai
+    const glowA = 0.14 + 0.05 * Math.sin(timeSec * 9);
+    ctx.fillStyle = `rgba(251, 146, 60, ${glowA.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.ellipse(fpx + TILE, 2.4 * TILE, 58, 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 9. Kompor / Dapur & Kulkas
+    const sx = HOME_STOVE.x * TILE;
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillRect(sx + 2, 1.5 * TILE, TILE - 4, TILE * 1.15);
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(sx + 8, 1.65 * TILE, 14, 14);
+    ctx.fillRect(sx + 26, 1.65 * TILE, 14, 14);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(sx + 8, 2.05 * TILE, TILE - 16, 18);
+    drawWorldLabel(sx + 24, 1.28 * TILE, "🍳 DAPUR", "rgba(51,65,85,0.92)");
+
+    const fx = HOME_FRIDGE.x * TILE;
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(fx + 6, 1.15 * TILE, TILE - 12, TILE * 1.45);
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(fx + 6, 1.15 * TILE, TILE - 12, TILE * 1.45);
+    ctx.fillStyle = "#64748b";
+    ctx.fillRect(fx + 10, 1.8 * TILE, 4, 12);
+
+    // 10. Kasur Nyaman (Ganti Hari!)
+    const bedX = HOME_BED.x1 * TILE;
+    const bedY = HOME_BED.y1 * TILE;
+    const bedW = 2 * TILE;
+    const bedH = 3 * TILE;
+    ctx.fillStyle = "#5c3a21"; // Rangka kayu
+    ctx.fillRect(bedX + 2, bedY + 4, bedW - 4, bedH - 8);
+    ctx.fillStyle = "#fef9c3"; // Sprei & bantal
+    ctx.fillRect(bedX + 8, bedY + 12, bedW - 16, 36);
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(bedX + 14, bedY + 16, 28, 20);
+    ctx.fillRect(bedX + 50, bedY + 16, 28, 20);
+    ctx.fillStyle = "#dc2626"; // Selimut merah hangat
+    ctx.fillRect(bedX + 8, bedY + 46, bedW - 16, bedH - 60);
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(bedX + 12, bedY + 50, bedW - 24, 16);
+    drawWorldLabel(bedX + bedW / 2, bedY - 6, "🛏️ KASUR (GANTI HARI)", "rgba(185,28,28,0.94)");
+
+    // 11. Meja Makan & Teh Hangat
+    const tx = HOME_TABLE.x1 * TILE;
+    const ty = HOME_TABLE.y1 * TILE;
+    const tw = 3 * TILE;
+    const th = 2 * TILE;
+    ctx.fillStyle = "rgba(0,0,0,0.24)";
+    ctx.fillRect(tx + 8, ty + 14, tw - 12, th - 14);
+    ctx.fillStyle = "#7c4d2b";
+    ctx.fillRect(tx + 6, ty + 6, tw - 12, th - 16);
+    ctx.fillStyle = "#fef3c7"; // Taplak meja kecil
+    ctx.fillRect(tx + 24, ty + 14, tw - 48, th - 32);
+    ctx.font = "20px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("🍵", tx + tw / 2 - 14, ty + th / 2 + 2);
+    ctx.fillText("🥖", tx + tw / 2 + 16, ty + th / 2 + 2);
+
+    // 12. Tanaman Pot Dekoratif
+    for (const pl of HOME_PLANTS) {
+      const px = pl.x * TILE + 24;
+      const py = pl.y * TILE + 28;
+      ctx.fillStyle = "#c2410c";
+      ctx.fillRect(px - 11, py - 2, 22, 16);
+      ctx.fillStyle = "#16a34a";
+      ctx.beginPath();
+      ctx.arc(px, py - 10, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#4ade80";
+      ctx.beginPath();
+      ctx.arc(px - 4, py - 14, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    drawTargetCursor();
+    drawPlayer();
+    // Vignette hangat lembut saat malam di dalam rumah
+    if (isNight) {
+      ctx.fillStyle = "rgba(25, 18, 12, 0.16)";
+      ctx.fillRect(0, 0, hw, hh);
     }
   };
 
