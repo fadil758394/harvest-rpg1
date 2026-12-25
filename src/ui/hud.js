@@ -148,7 +148,17 @@ export function initHUD({ onSleepClick, onOpenModal } = {}) {
       if (idx < HOTBAR_ITEMS.length) store.setActiveTool(idx);
     } else if (e.key === "0" && HOTBAR_ITEMS.length >= 10) {
       store.setActiveTool(9);
+    } else if (e.key === "i" || e.key === "I") {
+      onOpenModal?.("inventory");
     }
+  });
+
+  document.getElementById("btn-inventory")?.addEventListener("click", () => {
+    onOpenModal?.("inventory");
+  });
+
+  document.getElementById("btn-cook")?.addEventListener("click", () => {
+    onOpenModal?.("cook");
   });
 
   document.getElementById("btn-shop")?.addEventListener("click", () => {

@@ -1,34 +1,44 @@
 import {
   CHICKEN_PRICE,
+  COW_PRICE,
   CROPS,
   FEED_PRICE,
+  FOOD_DEFS,
   ITEMS,
   MAX_CHICKENS,
+  MAX_COWS,
 } from "../config/world.js";
 import {
   store,
   discountedPrice,
+  getBasketMax,
+  getBasketTotal,
   getItemSellPrice,
   getNpcHearts,
   getSeasonInfo,
   getShopDiscount,
+  getSkillXpReq,
   getWaterMax,
   makeQuestFromIndex,
   updateQuests,
 } from "../state/gameState.js";
 import { AudioFX } from "../systems/audio.js";
+import { cookingJob, eatFood, startCookingFood } from "../systems/cooking.js";
 import { showToast } from "./hud.js";
 
 let activeShopTab = "seeds";
+let activeInvTab = "all";
 
 export function closeModals() {
+  if (store.activeModal === "fishing") return;
   store.activeModal = null;
-  document.getElementById("shop-modal")?.classList.add("hidden");
-  document.getElementById("quest-modal")?.classList.add("hidden");
-  document.getElementById("save-modal")?.classList.add("hidden");
+  for (const id of ["shop-modal", "quest-modal", "save-modal", "inventory-modal", "cook-modal"]) {
+    document.getElementById(id)?.classList.add("hidden");
+  }
 }
 
 export function openModal(type, subTab = null) {
+  if (store.activeModal === "fishing") return;
   closeModals();
   store.activeModal = type;
 
@@ -43,7 +53,21 @@ export function openModal(type, subTab = null) {
     const ta = document.getElementById("save-textarea");
     if (ta) ta.value = JSON.stringify(store.state);
     document.getElementById("save-modal")?.classList.remove("hidden");
+  } else if (type === "inventory") {
+    if (subTab) activeInvTab = subTab;
+    renderInventory();
+    document.getElementById("inventory-modal")?.classList.remove("hidden");
+  } else if (type === "cook") {
+    renderCookModal();
+    document.getElementById("cook-modal")?.classList.remove("hidden");
   }
+}
+
+export function refreshOpenModal() {
+  if (store.activeModal === "cook") renderCookModal();
+  else if (store.activeModal === "inventory") renderInventory();
+  else if (store.activeModal === "shop") renderShop();
+  else if (store.activeModal === "quest") renderQuests();
 }
 
 export function renderShop() {
@@ -97,6 +121,7 @@ export function renderShop() {
     shopBody.appendChild(list);
   } else if (activeShopTab === "coop") {
     const chickPrice = discountedPrice(CHICKEN_PRICE, st);
+    const cowPrice = discountedPrice(COW_PRICE, st);
     const feed1 = discountedPrice(FEED_PRICE, st);
     const feed5 = discountedPrice(FEED_PRICE * 5, st);
     const list = document.createElement("div");
@@ -104,7 +129,7 @@ export function renderShop() {
 
     const info = document.createElement("p");
     info.className = "modal-sub";
-    info.textContent = `Ayam: ${st.coop.chickens}/${MAX_CHICKENS} (Telur: ${st.coop.eggs}) • Pakan: ${st.coop.feed}`;
+    info.textContent = `Ayam: ${st.coop.chickens}/${MAX_CHICKENS} (Telur: ${st.coop.eggs}) • Sapi: ${st.barn.cows}/${MAX_COWS} (Susu: ${st.barn.milk}) • Pakan: ${st.coop.feed}`;
     shopBody.appendChild(info);
 
     const fullChick = st.coop.chickens >= MAX_CHICKENS;
@@ -129,12 +154,34 @@ export function renderShop() {
     });
     list.appendChild(r1);
 
+    const fullCow = (st.barn.cows || 0) >= MAX_COWS;
+    const rCow = document.createElement("div");
+    rCow.className = "list-row";
+    rCow.innerHTML = `
+      <div class="list-info">
+        <strong>🐄 Sapi Perah (${st.barn.cows || 0}/${MAX_COWS})</strong>
+        <small>Merumput di Padang Sapi selatan. Hasilkan 🥛 Susu (${getItemSellPrice("milk", st)}G) atau olah jadi 🧀 Keju (${getItemSellPrice("cheese", st)}G)</small>
+      </div>
+      <button class="action-btn" ${fullCow || st.gold < cowPrice ? "disabled" : ""}>${fullCow ? "Penuh" : `Beli ${cowPrice}G`}</button>
+    `;
+    rCow.querySelector("button").addEventListener("click", () => {
+      if (fullCow || st.gold < cowPrice) return;
+      st.gold -= cowPrice;
+      st.barn.cows = (st.barn.cows || 0) + 1;
+      AudioFX.upgrade();
+      store.save();
+      store.notify();
+      renderShop();
+      showToast("🐄 Sapi Perah baru hadir di Padang Sapi bagian selatan!");
+    });
+    list.appendChild(rCow);
+
     const r2 = document.createElement("div");
     r2.className = "list-row";
     r2.innerHTML = `
       <div class="list-info">
-        <strong>🌾 Pakan Ayam x1 (Stok: ${st.coop.feed})</strong>
-        <small>1 pakan cukup untuk 1 ayam per hari</small>
+        <strong>🌾 Pakan Ternak x1 (Stok: ${st.coop.feed})</strong>
+        <small>1 pakan cukup untuk 1 ayam atau 1 sapi per hari</small>
       </div>
       <button class="action-btn" ${st.gold < feed1 ? "disabled" : ""}>Beli ${feed1}G</button>
     `;
@@ -175,42 +222,10 @@ export function renderShop() {
     list.className = "item-list";
 
     const upgradeDefs = [
-      {
-        key: "hoe",
-        icon: "⛏️",
-        name: "Upgrade Cangkul",
-        lv: st.upgrades.hoe,
-        max: 3,
-        costs: [0, 480, 1250],
-        descs: ["1 petak", "Area 1×3 ke depan", "Area 3×3 sekaligus!"],
-      },
-      {
-        key: "water",
-        icon: "🚿",
-        name: "Upgrade Penyiram",
-        lv: st.upgrades.water,
-        max: 3,
-        costs: [0, 480, 1250],
-        descs: ["1 petak, 12 air", "Area 1×3, kapasitas 24 air", "Area 3×3, kapasitas 40 air!"],
-      },
-      {
-        key: "basket",
-        icon: "🧺",
-        name: "Upgrade Keranjang",
-        lv: st.upgrades.basket,
-        max: 3,
-        costs: [0, 400, 1050],
-        descs: ["12 item", "Kapasitas 25 item panen", "Kapasitas 50 item panen!"],
-      },
-      {
-        key: "farm",
-        icon: "🌾",
-        name: "Perluas Lahan Kebun",
-        lv: st.upgrades.farm,
-        max: 1,
-        costs: [850],
-        descs: ["Buka 18 petak baru (total 50 petak kebun!)"],
-      },
+      { key: "hoe", icon: "⛏️", name: "Upgrade Cangkul", lv: st.upgrades.hoe, max: 3, costs: [0, 480, 1250], descs: ["1 petak", "Area 1×3 ke depan", "Area 3×3 sekaligus!"] },
+      { key: "water", icon: "🚿", name: "Upgrade Penyiram", lv: st.upgrades.water, max: 3, costs: [0, 480, 1250], descs: ["1 petak, 12 air", "Area 1×3, kapasitas 24 air", "Area 3×3, kapasitas 40 air!"] },
+      { key: "basket", icon: "🧺", name: "Upgrade Keranjang", lv: st.upgrades.basket, max: 3, costs: [0, 400, 1050], descs: ["12 item", "Kapasitas 25 item panen", "Kapasitas 50 item panen!"] },
+      { key: "farm", icon: "🌾", name: "Perluas Lahan Kebun", lv: st.upgrades.farm, max: 1, costs: [850], descs: ["Buka 18 petak baru (total 50 petak kebun!)"] },
     ];
 
     upgradeDefs.forEach((u) => {
@@ -247,15 +262,10 @@ export function renderShop() {
     const heartIcons = "❤️".repeat(hearts) + "🤍".repeat(5 - hearts);
 
     let line = `"Halo nak! Musim ${season.name} ini cuaca bagus untuk berkebun."`;
-    if (isFestival) {
-      line = `"Selamat ${season.festivalName}! Hari ini harga jual di Shipping Bin naik +50%!"`;
-    } else if (st.weather === "rain") {
-      line = `"Hujan deras ya hari ini. Baguslah, kamu tidak perlu capek menyiram kebun!"`;
-    } else if (hearts >= 5) {
-      line = `"Kamu sudah seperti keluarga sendiri! Nikmati diskon 20% dan hadiah bibit tiap Festival."`;
-    } else if (hearts >= 3) {
-      line = `"Kebunmu makin maju! Aku kasih diskon 12% khusus untuk pelanggan setia."`;
-    }
+    if (isFestival) line = `"Selamat ${season.festivalName}! Hari ini harga jual di Shipping Bin naik +50%!"`;
+    else if (st.weather === "rain") line = `"Hujan deras ya hari ini. Baguslah, kamu tidak perlu capek menyiram kebun!"`;
+    else if (hearts >= 5) line = `"Kamu sudah seperti keluarga sendiri! Nikmati diskon 20% dan hadiah bibit tiap Festival."`;
+    else if (hearts >= 3) line = `"Kebunmu makin maju! Aku kasih diskon 12% khusus untuk pelanggan setia."`;
 
     const card = document.createElement("div");
     card.className = "npc-card";
@@ -363,20 +373,196 @@ export function renderQuests() {
   });
 }
 
-export function initModals() {
-  document.getElementById("btn-close-shop")?.addEventListener("click", closeModals);
-  document.getElementById("btn-close-quest")?.addEventListener("click", closeModals);
-  document.getElementById("btn-close-save")?.addEventListener("click", closeModals);
+export function renderCookModal() {
+  const body = document.getElementById("cook-body");
+  if (!body) return;
+  const st = store.state;
+  body.innerHTML = "";
 
-  // Klik area luar modal-card untuk menutup
-  for (const id of ["shop-modal", "quest-modal", "save-modal"]) {
+  if (cookingJob.active) {
+    const f = FOOD_DEFS[cookingJob.foodId];
+    const pct = Math.min(100, Math.max(0, ((cookingJob.total - cookingJob.remaining) / cookingJob.total) * 100));
+    const status = document.createElement("div");
+    status.className = "npc-card";
+    status.innerHTML = `
+      <strong>🔥 Sedang memasak ${f?.icon || "🍳"} ${f?.name || "Makanan"}...</strong>
+      <small id="cook-modal-time" style="display:block;color:var(--muted);margin:4px 0;">${cookingJob.remaining.toFixed(1)} detik tersisa</small>
+      <div class="bar" style="width:100%;height:10px;"><div id="cook-modal-fill" class="bar-fill stamina" style="width:${pct.toFixed(1)}%"></div></div>
+    `;
+    body.appendChild(status);
+  }
+
+  const list = document.createElement("div");
+  list.className = "item-list";
+  Object.values(FOOD_DEFS).forEach((f) => {
+    const owned = st.foods[f.id] || 0;
+    const canCook = !cookingJob.active && f.canCook(st);
+    const row = document.createElement("div");
+    row.className = "list-row";
+    row.innerHTML = `
+      <div class="list-info">
+        <strong>${f.icon} ${f.name} (Stok: ${owned})</strong>
+        <small>${f.desc}</small>
+        <small style="display:block;color:#fcd34d;">Bahan: ${f.reqText}</small>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+        <button class="action-btn btn-cook" ${canCook ? "" : "disabled"}>🔥 Masak</button>
+        ${owned > 0 ? `<button class="action-btn green btn-eat">🍽️ Makan</button>` : ""}
+      </div>
+    `;
+    row.querySelector(".btn-cook").addEventListener("click", () => {
+      startCookingFood(f.id, renderCookModal);
+    });
+    row.querySelector(".btn-eat")?.addEventListener("click", () => {
+      if (eatFood(f.id)) renderCookModal();
+    });
+    list.appendChild(row);
+  });
+  body.appendChild(list);
+}
+
+export function renderInventory() {
+  const summary = document.getElementById("inventory-summary");
+  const body = document.getElementById("inventory-body");
+  if (!body) return;
+
+  document.querySelectorAll("#inventory-tabs .tab").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === activeInvTab);
+  });
+
+  const st = store.state;
+  const totalFoods = Object.values(st.foods || {}).reduce((a, b) => a + (b || 0), 0);
+  if (summary) {
+    summary.textContent = `💰 ${st.gold}G • 🧺 Keranjang ${getBasketTotal(st)}/${getBasketMax(st)} • 🍽️ Makanan ${totalFoods} • 🌾 Pakan ${st.coop.feed}`;
+  }
+
+  body.innerHTML = "";
+  const list = document.createElement("div");
+  list.className = "item-list";
+
+  if (activeInvTab === "skills") {
+    const skillMeta = [
+      { id: "farming", icon: "🌾", name: "Farming", desc: "XP dari panen, telur, susu & olahan artisan" },
+      { id: "fishing", icon: "🎣", name: "Fishing", desc: "XP dari memancing (perlebar zona tangkap!)" },
+      { id: "mining", icon: "⛏️", name: "Mining", desc: "Aktif penuh di Tahap 6 (Gua Tambang)" },
+      { id: "combat", icon: "⚔️", name: "Combat", desc: "Aktif penuh di Tahap 6 (Pertarungan Dungeon)" },
+    ];
+    skillMeta.forEach((m) => {
+      const sk = st.skills?.[m.id] || { lv: 1, xp: 0 };
+      const req = getSkillXpReq(sk.lv);
+      const pct = sk.lv >= 10 ? 100 : Math.min(100, Math.round((sk.xp / req) * 100));
+      const row = document.createElement("div");
+      row.className = "list-row";
+      row.innerHTML = `
+        <div class="list-info" style="width:100%;">
+          <strong>${m.icon} ${m.name} — Lv.${sk.lv}${sk.lv >= 10 ? " (MAX)" : ""}</strong>
+          <small>${m.desc} (${sk.lv >= 10 ? "MAX" : `${sk.xp}/${req} XP`})</small>
+          <div class="bar" style="width:100%;height:8px;margin-top:4px;"><div class="bar-fill water" style="width:${pct}%"></div></div>
+        </div>
+      `;
+      list.appendChild(row);
+    });
+    body.appendChild(list);
+    return;
+  }
+
+  let count = 0;
+
+  // Hasil Panen, Ikan, Telur, Susu, Artisan
+  if (activeInvTab === "all" || activeInvTab === "harvest") {
+    Object.entries(st.basket).forEach(([id, qty]) => {
+      if (!qty || !ITEMS[id]) return;
+      count++;
+      const item = ITEMS[id];
+      const row = document.createElement("div");
+      row.className = "list-row";
+      row.innerHTML = `
+        <div class="list-info">
+          <strong>${item.icon} ${item.name} ×${qty}</strong>
+          <small>Hasil Panen / Ternak • Nilai jual: ${getItemSellPrice(id, st)}G/pcs</small>
+        </div>
+        <span class="tag">🧺 Keranjang</span>
+      `;
+      list.appendChild(row);
+    });
+  }
+
+  // Bibit & Pakan
+  if (activeInvTab === "all" || activeInvTab === "seeds") {
+    Object.entries(st.seeds).forEach(([id, qty]) => {
+      if (!qty || !CROPS[id]) return;
+      count++;
+      const crop = CROPS[id];
+      const row = document.createElement("div");
+      row.className = "list-row";
+      row.innerHTML = `
+        <div class="list-info">
+          <strong>🌱 Bibit ${crop.name} ×${qty}</strong>
+          <small>Tumbuh ${crop.days} hari • Musim ${crop.season}</small>
+        </div>
+        <span class="tag">Bibit</span>
+      `;
+      list.appendChild(row);
+    });
+    if (st.coop.feed > 0) {
+      count++;
+      const row = document.createElement("div");
+      row.className = "list-row";
+      row.innerHTML = `
+        <div class="list-info">
+          <strong>🌾 Pakan Ternak ×${st.coop.feed}</strong>
+          <small>Untuk memberi makan Ayam &amp; Sapi Perah</small>
+        </div>
+        <span class="tag">Ternak</span>
+      `;
+      list.appendChild(row);
+    }
+  }
+
+  // Makanan Masakan
+  if (activeInvTab === "all" || activeInvTab === "food") {
+    Object.values(FOOD_DEFS).forEach((f) => {
+      const qty = st.foods?.[f.id] || 0;
+      if (!qty) return;
+      count++;
+      const row = document.createElement("div");
+      row.className = "list-row";
+      row.innerHTML = `
+        <div class="list-info">
+          <strong>${f.icon} ${f.name} ×${qty}</strong>
+          <small>${f.desc}</small>
+        </div>
+        <button class="action-btn green">🍽️ Makan</button>
+      `;
+      row.querySelector("button").addEventListener("click", () => {
+        if (eatFood(f.id)) renderInventory();
+      });
+      list.appendChild(row);
+    });
+  }
+
+  if (count === 0) {
+    const empty = document.createElement("p");
+    empty.className = "modal-sub";
+    empty.textContent = "Belum ada item di kategori ini.";
+    body.appendChild(empty);
+  } else {
+    body.appendChild(list);
+  }
+}
+
+export function initModals() {
+  for (const id of ["btn-close-shop", "btn-close-quest", "btn-close-save", "btn-close-inventory", "btn-close-cook"]) {
+    document.getElementById(id)?.addEventListener("click", closeModals);
+  }
+
+  for (const id of ["shop-modal", "quest-modal", "save-modal", "inventory-modal", "cook-modal"]) {
     const modal = document.getElementById(id);
     modal?.addEventListener("click", (e) => {
       if (e.target === modal) closeModals();
     });
   }
 
-  // Tab Kios Pak Tani
   document.querySelectorAll("#shop-tabs .tab").forEach((btn) => {
     btn.addEventListener("click", () => {
       activeShopTab = btn.dataset.tab || "seeds";
@@ -384,7 +570,13 @@ export function initModals() {
     });
   });
 
-  // Aksi modal Save
+  document.querySelectorAll("#inventory-tabs .tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeInvTab = btn.dataset.tab || "all";
+      renderInventory();
+    });
+  });
+
   document.getElementById("btn-export-copy")?.addEventListener("click", () => {
     const ta = document.getElementById("save-textarea");
     if (!ta) return;
@@ -413,9 +605,8 @@ export function initModals() {
     showToast("🔄 Save melonJS direset ke Hari 1!");
   });
 
-  // Escape untuk menutup modal
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && store.activeModal) {
+    if (e.key === "Escape" && store.activeModal && store.activeModal !== "fishing") {
       closeModals();
     }
   });

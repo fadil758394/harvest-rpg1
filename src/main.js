@@ -2,6 +2,8 @@ import { Application, audio, input, loader, state, video } from "melonjs";
 import { VIEWPORT_WIDTH, VIEWPORT_HEIGHT } from "./config/world.js";
 import { ALL_ASSETS } from "./config/assets.js";
 import { FarmStage } from "./scenes/FarmStage.js";
+import { initFishingUI } from "./systems/fishing.js";
+import { quickEatFirstFood } from "./systems/cooking.js";
 import { initHUD, showToast } from "./ui/hud.js";
 import { initModals, openModal } from "./ui/modals.js";
 import { initTouchControls } from "./ui/touchControls.js";
@@ -45,15 +47,18 @@ async function bootstrap() {
   state.change(state.PLAY);
 
   initModals();
+  initFishingUI();
   initTouchControls({
     onAction: () => farmStage.triggerPrimaryAction(),
+    onInventory: () => openModal("inventory"),
+    onQuickEat: () => quickEatFirstFood(),
   });
   initHUD({
     onSleepClick: () => farmStage.triggerSleepNow(),
     onOpenModal: (type, subTab) => openModal(type, subTab),
   });
 
-  showToast("Harvest Valley melonJS (Tahap 3) siap! Kunjungi Kios 🏪, Kandang 🐔 & Papan Misi 📋.");
+  showToast("Tahap 4 siap! Coba 🎣 Mancing di Kolam (tombol 9), 🍳 Dapur, 🎒 Inventory & 🧀 Mesin Olahan!");
 }
 
 void bootstrap().catch((err) => {

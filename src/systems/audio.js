@@ -96,6 +96,14 @@ export const AudioFX = {
   footstep: () => {
     tone(115 + Math.random() * 28, 0.032, "triangle", 0.02, 72);
   },
+  cookStart: () => {
+    tone(310, 0.07, "sawtooth", 0.035, 190);
+    setTimeout(() => tone(240, 0.09, "triangle", 0.035, 160), 65);
+  },
+  cookDone: () => {
+    tone(880, 0.12, "sine", 0.07);
+    setTimeout(() => tone(1174, 0.18, "sine", 0.065), 90);
+  },
   sleep: () => {
     [523, 440, 392, 330].forEach((n, i) =>
       setTimeout(() => tone(n, 0.16, "sine", 0.06), i * 105)

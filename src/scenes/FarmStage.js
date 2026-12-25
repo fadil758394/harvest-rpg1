@@ -9,15 +9,21 @@ import {
   MINE_GATE,
   BIN,
   QUEST_BOARD,
+  CHEESE_STATION,
+  JAM_STATION,
 } from "../config/world.js";
 import { FarmTerrain } from "../renderables/FarmTerrain.js";
 import { FarmPlots } from "../renderables/FarmPlots.js";
+import { FarmAnimals } from "../renderables/FarmAnimals.js";
 import { WorldProp } from "../renderables/WorldProp.js";
 import { AtmosphereOverlay } from "../renderables/AtmosphereOverlay.js";
 import { Player } from "../entities/Player.js";
 import { advanceClock, interactTile, startSleep } from "../systems/farming.js";
+import { tickFishing } from "../systems/fishing.js";
+import { tickCooking } from "../systems/cooking.js";
+import { tickArtisan } from "../systems/artisan.js";
 import { showSleepOverlay, showToast } from "../ui/hud.js";
-import { openModal } from "../ui/modals.js";
+import { openModal, refreshOpenModal } from "../ui/modals.js";
 
 class ClockTicker extends Renderable {
   constructor(callbacks) {
@@ -27,7 +33,11 @@ class ClockTicker extends Renderable {
   }
 
   update(dt) {
-    advanceClock(Math.min(dt / 1000, 0.05), this.callbacks);
+    const dtSec = Math.min(dt / 1000, 0.05);
+    advanceClock(dtSec, this.callbacks);
+    tickFishing(dtSec);
+    tickCooking(dtSec, refreshOpenModal);
+    tickArtisan(dtSec);
     return true;
   }
 
@@ -35,9 +45,9 @@ class ClockTicker extends Renderable {
 }
 
 /**
- * Scene Kebun (Farm) versi melonJS — Tahap 3:
- * Terrain, petak lahan & tanaman, bangunan, Player + interaksi lengkap
- * (Kios, Papan Misi, Kandang Ayam, Shipping Bin, Kolam, Rumah), dan atmosfer.
+ * Scene Kebun (Farm) versi melonJS — Tahap 4:
+ * Terrain, petak lahan, bangunan, hewan ternak & mesin olahan,
+ * Player + interaksi lengkap, mancing, dapur masak, dan atmosfer.
  */
 export class FarmStage extends Stage {
   onResetEvent() {
@@ -84,6 +94,17 @@ export class FarmStage extends Stage {
       new WorldProp(QUEST_BOARD.x * TILE, QUEST_BOARD.y * TILE, TILE, TILE, "notice_board"),
       4
     );
+    game.world.addChild(
+      new WorldProp(CHEESE_STATION.x * TILE, CHEESE_STATION.y * TILE, TILE, TILE, "cheese_press"),
+      4
+    );
+    game.world.addChild(
+      new WorldProp(JAM_STATION.x * TILE, JAM_STATION.y * TILE, TILE, TILE, "jam_maker"),
+      4
+    );
+
+    this.animals = new FarmAnimals();
+    game.world.addChild(this.animals, 6);
 
     this.player = new Player(2 * TILE, 4 * TILE, (tx, ty, facing) => {
       interactTile(tx, ty, { ...this.callbacks, facing });

@@ -1,11 +1,15 @@
 import {
   BIN,
+  CHEESE_STATION,
   COOP,
+  COW_PASTURE,
   CROPS,
   FARM_MAX,
   HOTBAR_ITEMS,
   HOUSE,
   ITEMS,
+  JAM_STATION,
+  KITCHEN_SPOT,
   MAX_HP,
   MAX_STAMINA,
   POND,
@@ -16,6 +20,7 @@ import {
 } from "../config/world.js";
 import {
   store,
+  gainSkillXp,
   getBasketMax,
   getBasketTotal,
   getItemSellPrice,
@@ -26,12 +31,14 @@ import {
   updateQuests,
 } from "../state/gameState.js";
 import { AudioFX } from "./audio.js";
+import { startFishing } from "./fishing.js";
+import { interactArtisan, interactCowPasture } from "./artisan.js";
 
 function useStamina(cost, showToast) {
   const st = store.state;
   if (st.stamina < cost) {
     AudioFX.error();
-    showToast("Stamina habis! Tidur di pintu rumah untuk pulih.");
+    showToast("Stamina habis! Tidur di pintu rumah atau makan makanan untuk pulih.");
     return false;
   }
   st.stamina -= cost;
@@ -61,6 +68,7 @@ function interactCoop(callbacks) {
     st.coop.eggs -= take;
     st.basket.egg = (st.basket.egg || 0) + take;
     updateQuests("collect_egg", take);
+    gainSkillXp("farming", 8 * take, showToast, () => AudioFX.upgrade());
     AudioFX.egg();
     showToast(`🥚 Mengambil ${take} Telur Segar!`);
     store.save();
@@ -114,10 +122,14 @@ export function startSleep(reason, callbacks = {}) {
     plot.watered = st.weather === "rain" && plot.tilled;
   }
 
-  // Produksi telur ayam
+  // Produksi telur ayam & susu sapi
   if (st.coop.fedCount > 0) {
     st.coop.eggs = Math.min(12, (st.coop.eggs || 0) + st.coop.fedCount);
     st.coop.fedCount = 0;
+  }
+  if (st.barn && st.barn.fedCount > 0) {
+    st.barn.milk = Math.min(9, (st.barn.milk || 0) + st.barn.fedCount);
+    st.barn.fedCount = 0;
   }
 
   // Hadiah Sahabat 5 Hati di Hari Festival
@@ -166,7 +178,13 @@ export function interactTile(tx, ty, callbacks = {}) {
     return;
   }
 
-  // 2. Shipping Bin -> Jual semua isi keranjang
+  // 2. Dapur Masak (samping rumah)
+  if (tx === KITCHEN_SPOT.x && ty === KITCHEN_SPOT.y) {
+    openModal("cook");
+    return;
+  }
+
+  // 3. Shipping Bin -> Jual semua isi keranjang
   if (tx === BIN.x && ty === BIN.y) {
     let totalGold = 0;
     let totalQty = 0;
@@ -194,35 +212,56 @@ export function interactTile(tx, ty, callbacks = {}) {
     return;
   }
 
-  // 3. Papan Misi
+  // 4. Papan Misi
   if (tx === QUEST_BOARD.x && ty === QUEST_BOARD.y) {
     openModal("quest");
     return;
   }
 
-  // 4. Kios Pak Tani
+  // 5. Kios Pak Tani
   if (inRect(tx, ty, SHOP)) {
     openModal("shop");
     return;
   }
 
-  // 5. Kandang Ayam
+  // 6. Kandang Ayam
   if (inRect(tx, ty, COOP)) {
     interactCoop(callbacks);
     return;
   }
 
-  // 6. Kolam -> Isi ulang air penyiram
+  // 7. Mesin Olahan (Pembuat Keju & Mesin Selai)
+  if (tx === CHEESE_STATION.x && ty === CHEESE_STATION.y) {
+    interactArtisan("cheese");
+    return;
+  }
+  if (tx === JAM_STATION.x && ty === JAM_STATION.y) {
+    interactArtisan("jam");
+    return;
+  }
+
+  // 8. Padang Sapi (selatan)
+  if (inRect(tx, ty, COW_PASTURE)) {
+    interactCowPasture(openModal);
+    return;
+  }
+
+  // 9. Kolam -> Mancing (jika pakai Pancing slot 9) atau Isi Air
   if (inRect(tx, ty, POND)) {
+    const tool = HOTBAR_ITEMS[store.activeToolIndex];
+    if (tool && tool.id === "rod") {
+      startFishing();
+      return;
+    }
     st.water = getWaterMax(st);
     AudioFX.water();
-    showToast("💧 Air penyiram sudah diisi penuh!");
+    showToast("💧 Air penyiram penuh! Pilih 🎣 Pancing (tombol 9) untuk memancing.");
     store.save();
     store.notify();
     return;
   }
 
-  // 7. Lahan Kebun
+  // 10. Lahan Kebun
   if (inRect(tx, ty, FARM_MAX) && !isPlotUnlocked(tx, ty, st)) {
     AudioFX.error();
     showToast("Lahan masih terkunci! Beli Perluasan Lahan di Kios Pak Tani.");
@@ -244,6 +283,7 @@ export function interactTile(tx, ty, callbacks = {}) {
     st.basket[crop.id] = (st.basket[crop.id] || 0) + 1;
     updateQuests("harvest_any", 1);
     updateQuests("harvest_crop", 1, crop.id);
+    gainSkillXp("farming", 10, showToast, () => AudioFX.upgrade());
     AudioFX.harvest();
 
     if (crop.regrow) {

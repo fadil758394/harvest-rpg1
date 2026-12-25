@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Harvest Valley — melonJS (Tahap 3)</title>
+  <title>Harvest Valley — melonJS (Tahap 4)</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌾</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -70,6 +70,12 @@
       font-size: 12px;
       color: rgba(255, 247, 224, 0.78);
     }
+    .cook-float-hud {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      z-index: 15;
+    }
     @media (max-width: 900px) {
       .migration-pill, .melon-hint {
         display: none;
@@ -98,12 +104,14 @@
           <div class="bar"><div id="ui-water-bar" class="bar-fill water"></div></div>
           <small id="ui-water-text">12/12</small>
         </div>
-        <span class="migration-pill">melonJS · Tahap 3</span>
+        <span class="migration-pill">melonJS · Tahap 4</span>
       </div>
 
       <div class="hud-right">
         <span class="badge gold">💰 <strong id="ui-gold">25</strong>G</span>
         <span class="badge basket" title="Kapasitas Keranjang (Jual di Shipping Bin)">🧺 <strong id="ui-basket">0/12</strong></span>
+        <button id="btn-inventory" class="icon-btn inv-btn" title="Inventory & Skill (I)">🎒</button>
+        <button id="btn-cook" class="icon-btn" title="Dapur Masak">🍳</button>
         <button id="btn-shop" class="icon-btn" title="Kios Pak Tani">🏪</button>
         <button id="btn-quest" class="icon-btn rel-btn" title="Papan Misi">
           📋<span id="quest-dot" class="dot hidden"></span>
@@ -118,6 +126,31 @@
 
     <main class="stage-wrap">
       <div id="melon-screen"></div>
+
+      <!-- Indikator Proses Memasak -->
+      <div id="cook-hud-pill" class="cook-hud-pill cook-float-hud hidden">
+        <span id="cook-hud-text">🍳 Memasak...</span>
+        <div class="cook-hud-mini-bar">
+          <div id="cook-hud-fill" class="cook-hud-mini-fill" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Mini-game Memancing Kolam -->
+      <div id="fishing-box" class="fishing-box hidden">
+        <div class="fishing-head">
+          <span id="fish-title">🎣 Melempar kail...</span>
+          <button id="btn-fish-cancel" class="icon-btn" title="Batal (Esc)">✕</button>
+        </div>
+        <div class="fish-track">
+          <div id="fish-zone" class="fish-zone hidden"></div>
+          <div id="fish-sweet" class="fish-sweet hidden"></div>
+          <div id="fish-cursor" class="fish-cursor hidden"></div>
+        </div>
+        <div class="fishing-actions">
+          <span id="fish-hint" class="fishing-hint">Tunggu ikan menggigit...</span>
+          <button id="btn-fish-pull" type="button" class="action-btn green">🎣 TARIK!</button>
+        </div>
+      </div>
 
       <div id="fade-overlay" class="fade-overlay hidden">
         <div id="fade-title">Hari ke-2</div>
@@ -140,6 +173,37 @@
             <button class="tab" data-tab="npc">❤️ Pak Tani</button>
           </div>
           <div id="shop-body" class="modal-body"></div>
+        </div>
+      </div>
+
+      <!-- Modal Inventory & Skill -->
+      <div id="inventory-modal" class="modal hidden">
+        <div class="modal-card modal-wide inv-modal-card">
+          <div class="modal-head">
+            <h3>🎒 Inventory &amp; Skill</h3>
+            <button id="btn-close-inventory" class="icon-btn">✕</button>
+          </div>
+          <div id="inventory-summary" class="inv-summary"></div>
+          <div id="inventory-tabs" class="tabs">
+            <button class="tab active" data-tab="all">📦 Semua</button>
+            <button class="tab" data-tab="harvest">🌾 Panen &amp; Ikan</button>
+            <button class="tab" data-tab="seeds">🌱 Bibit &amp; Pakan</button>
+            <button class="tab" data-tab="food">🍽️ Makanan</button>
+            <button class="tab" data-tab="skills">⭐ Skill</button>
+          </div>
+          <div id="inventory-body" class="modal-body"></div>
+        </div>
+      </div>
+
+      <!-- Modal Dapur Masak -->
+      <div id="cook-modal" class="modal hidden">
+        <div class="modal-card modal-wide">
+          <div class="modal-head">
+            <h3>🍳 Dapur Masak Kebun</h3>
+            <button id="btn-close-cook" class="icon-btn">✕</button>
+          </div>
+          <p class="modal-sub">Olah hasil panen, telur, ikan &amp; susu menjadi makanan penambah Stamina dan Buff lari cepat!</p>
+          <div id="cook-body" class="modal-body"></div>
         </div>
       </div>
 
@@ -175,7 +239,7 @@
 
     <footer class="melon-footer">
       <div id="hotbar" class="hotbar" aria-label="Hotbar Alat dan Bibit"></div>
-      <div class="melon-hint">WASD/Panah: Gerak · Space/E/Klik: Aksi · 1-0: Slot · Esc: Tutup Modal</div>
+      <div class="melon-hint">WASD/Panah: Gerak · Space/E/Klik: Aksi · 1-0: Slot · I: Inventory · Esc: Tutup</div>
     </footer>
 
     <!-- Kontrol Sentuh (Mobile / Layar Kecil) -->
@@ -190,6 +254,10 @@
         <div id="analog-knob" class="analog-knob"></div>
       </div>
       <div class="touch-actions-group">
+        <div class="touch-mini-row">
+          <button id="btn-touch-inv" class="touch-mini" title="Inventory">🎒</button>
+          <button id="btn-touch-eat" class="touch-mini" title="Makan Cepat">🍽️</button>
+        </div>
         <div class="touch-main-row">
           <button id="btn-touch-action" class="touch-action">AKSI</button>
         </div>

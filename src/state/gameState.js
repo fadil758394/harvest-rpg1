@@ -57,7 +57,22 @@ export function defaultState() {
       koi: 0,
     },
     upgrades: { hoe: 1, water: 1, basket: 1, farm: 0, sword: 1 },
+    foods: {
+      omelette: 1,
+      herbal_tea: 0,
+      veggie_soup: 0,
+      grilled_fish: 0,
+      berry_pie: 0,
+      golden_stew: 0,
+    },
     coop: { chickens: 0, feed: 2, fedCount: 0, eggs: 0 },
+    barn: { cows: 0, fedCount: 0, milk: 0 },
+    skills: {
+      farming: { lv: 1, xp: 0 },
+      mining: { lv: 1, xp: 0 },
+      fishing: { lv: 1, xp: 0 },
+      combat: { lv: 1, xp: 0 },
+    },
     npc: { points: 0, talkedToday: false, giftedToday: false },
     quests: [
       makeQuestFromIndex(0, 1),
@@ -78,7 +93,15 @@ export function normalizeState(raw) {
     seeds: { ...base.seeds, ...(raw.seeds || {}) },
     basket: { ...base.basket, ...(raw.basket || {}) },
     upgrades: { ...base.upgrades, ...(raw.upgrades || {}) },
+    foods: { ...base.foods, ...(raw.foods || {}) },
     coop: { ...base.coop, ...(raw.coop || {}) },
+    barn: { ...base.barn, ...(raw.barn || {}) },
+    skills: {
+      farming: { ...base.skills.farming, ...(raw.skills?.farming || {}) },
+      mining: { ...base.skills.mining, ...(raw.skills?.mining || {}) },
+      fishing: { ...base.skills.fishing, ...(raw.skills?.fishing || {}) },
+      combat: { ...base.skills.combat, ...(raw.skills?.combat || {}) },
+    },
     npc: { ...base.npc, ...(raw.npc || {}) },
     quests: Array.isArray(raw.quests) && raw.quests.length ? raw.quests : base.quests,
     nextQuestIdx: typeof raw.nextQuestIdx === "number" ? raw.nextQuestIdx : base.nextQuestIdx,
@@ -96,7 +119,9 @@ class GameStore {
     this.state = this.load();
     this.activeToolIndex = 0;
     this.isSleeping = false;
-    this.activeModal = null; // "shop" | "quest" | "save" | null
+    this.activeModal = null; // "shop" | "quest" | "save" | "inventory" | "cook" | "fishing" | null
+    this.speedBuffTimer = 0;
+    this.powerBuffTimer = 0;
     this.listeners = new Set();
   }
 
@@ -223,6 +248,30 @@ export function updateQuests(type, amount = 1, cropId = null) {
 
 export function hasClaimableQuest(st = store.state) {
   return Array.isArray(st.quests) && st.quests.some((q) => q.progress >= q.target);
+}
+
+export function getSkillXpReq(lv) {
+  return lv * 40;
+}
+
+export function gainSkillXp(skillId, amount, showToast = null, onLevelUp = null) {
+  const st = store.state;
+  if (!st.skills || !st.skills[skillId] || amount <= 0) return false;
+  const sk = st.skills[skillId];
+  if (sk.lv >= 10) return false;
+  sk.xp += amount;
+  let leveled = false;
+  while (sk.lv < 10 && sk.xp >= getSkillXpReq(sk.lv)) {
+    sk.xp -= getSkillXpReq(sk.lv);
+    sk.lv += 1;
+    leveled = true;
+  }
+  if (leveled) {
+    const names = { farming: "Farming", mining: "Mining", fishing: "Fishing", combat: "Combat" };
+    if (onLevelUp) onLevelUp(skillId, sk.lv);
+    if (showToast) showToast(`⭐ Skill ${names[skillId] || skillId} naik ke Level ${sk.lv}!`);
+  }
+  return leveled;
 }
 
 export function formatTime(mins) {

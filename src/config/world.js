@@ -116,9 +116,130 @@ export const HOTBAR_ITEMS = [
   { id: "sword", label: "Pedang", icon: "⚔️" },
 ];
 
+export const FOOD_DEFS = {
+  omelette: {
+    id: "omelette",
+    name: "Telur Dadar Hangat",
+    icon: "🍳",
+    sprite: "assets/items/omelette.png",
+    hp: 0,
+    stamina: 45,
+    buffSpeed: 0,
+    buffPower: 0,
+    cookTime: 3,
+    desc: "Pulihkan +45⚡ Stamina (Masak: 3 dtk)",
+    reqText: "1× 🥚 Telur Segar",
+    canCook: (st) => (st.basket.egg || 0) >= 1,
+    consume: (st) => { st.basket.egg -= 1; },
+  },
+  herbal_tea: {
+    id: "herbal_tea",
+    name: "Teh Herbal Madu",
+    icon: "🍵",
+    sprite: "assets/items/herbal_tea.png",
+    hp: 45,
+    stamina: 20,
+    buffSpeed: 0,
+    buffPower: 0,
+    cookTime: 4,
+    desc: "+45❤️ HP & +20⚡ Stamina (Masak: 4 dtk)",
+    reqText: "1× 🍓 Stroberi atau 2× 🥕 Wortel",
+    canCook: (st) => (st.basket.strawberry || 0) >= 1 || (st.basket.turnip || 0) >= 2,
+    consume: (st) => {
+      if ((st.basket.strawberry || 0) >= 1) st.basket.strawberry -= 1;
+      else st.basket.turnip -= 2;
+    },
+  },
+  veggie_soup: {
+    id: "veggie_soup",
+    name: "Sup Sayur Kebun",
+    icon: "🥣",
+    sprite: "assets/items/veggie_soup.png",
+    hp: 15,
+    stamina: 55,
+    buffSpeed: 0,
+    buffPower: 0,
+    cookTime: 5,
+    desc: "+55⚡ Stamina & +15❤️ HP (Masak: 5 dtk)",
+    reqText: "2× Tanaman Panen apa saja",
+    canCook: (st) => Object.keys(CROPS).reduce((s, k) => s + (st.basket[k] || 0), 0) >= 2,
+    consume: (st) => {
+      let need = 2;
+      for (const k of Object.keys(CROPS)) {
+        while (need > 0 && (st.basket[k] || 0) > 0) {
+          st.basket[k] -= 1;
+          need -= 1;
+        }
+      }
+    },
+  },
+  grilled_fish: {
+    id: "grilled_fish",
+    name: "Ikan Bakar Bumbu",
+    icon: "🐟",
+    sprite: "assets/items/grilled_fish.png",
+    hp: 0,
+    stamina: 65,
+    buffSpeed: 45,
+    buffPower: 0,
+    cookTime: 6,
+    desc: "+65⚡ Stamina & 🏃 Lari Cepat +35% (45 dtk · Masak: 6 dtk)",
+    reqText: "1× Ikan apa saja",
+    canCook: (st) => Object.keys(FISH_POOL).reduce((s, k) => s + (st.basket[k] || 0), 0) >= 1,
+    consume: (st) => {
+      for (const k of Object.keys(FISH_POOL)) {
+        if ((st.basket[k] || 0) > 0) {
+          st.basket[k] -= 1;
+          break;
+        }
+      }
+    },
+  },
+  berry_pie: {
+    id: "berry_pie",
+    name: "Pai Buah Manis",
+    icon: "🥧",
+    sprite: "assets/items/berry_pie.png",
+    hp: 25,
+    stamina: 80,
+    buffSpeed: 30,
+    buffPower: 0,
+    cookTime: 6,
+    desc: "+80⚡ Stamina, +25❤️ HP & 🏃 Lari Cepat (30 dtk)",
+    reqText: "1× 🍓 Stroberi/🍈 Melon + 1× 🥚 Telur",
+    canCook: (st) => ((st.basket.strawberry || 0) >= 1 || (st.basket.melon || 0) >= 1) && (st.basket.egg || 0) >= 1,
+    consume: (st) => {
+      if ((st.basket.strawberry || 0) >= 1) st.basket.strawberry -= 1;
+      else st.basket.melon -= 1;
+      st.basket.egg -= 1;
+    },
+  },
+  golden_stew: {
+    id: "golden_stew",
+    name: "Semur Emas Spesial",
+    icon: "🍲",
+    sprite: "assets/items/golden_stew.png",
+    hp: 75,
+    stamina: 100,
+    buffSpeed: 60,
+    buffPower: 60,
+    cookTime: 7,
+    desc: "Pulih penuh +100⚡, +75❤️ HP & Buff Lari+Kekuatan (60 dtk)",
+    reqText: "1× 🧀 Keju atau 🥛 Susu + 1× 🎃 Labu/🌽 Jagung",
+    canCook: (st) => ((st.basket.cheese || 0) >= 1 || (st.basket.milk || 0) >= 1) && ((st.basket.pumpkin || 0) >= 1 || (st.basket.corn || 0) >= 1),
+    consume: (st) => {
+      if ((st.basket.cheese || 0) >= 1) st.basket.cheese -= 1;
+      else st.basket.milk -= 1;
+      if ((st.basket.pumpkin || 0) >= 1) st.basket.pumpkin -= 1;
+      else st.basket.corn -= 1;
+    },
+  },
+};
+
 export const QUEST_POOL = [
   { type: "harvest_any", title: "Petani Rajin", desc: "Panen 5 tanaman apa saja", target: 5, rewardGold: 14, rewardPts: 8 },
   { type: "sell_gold", title: "Hasil Pasar", desc: "Dapatkan 65G dari Shipping Bin", target: 65, rewardGold: 19, rewardPts: 10 },
+  { type: "catch_fish", title: "Pemancing Andal", desc: "Tangkap 3 ikan di Kolam", target: 3, rewardGold: 24, rewardPts: 12 },
   { type: "collect_egg", title: "Peternak Pemula", desc: "Ambil 3 Telur dari Kandang Ayam", target: 3, rewardGold: 21, rewardPts: 10 },
   { type: "harvest_crop", crop: "turnip", title: "Panen Wortel", desc: "Panen 4 Wortel segar", target: 4, rewardGold: 16, rewardPts: 8 },
   { type: "harvest_crop", crop: "strawberry", title: "Manisnya Stroberi", desc: "Panen 3 Stroberi", target: 3, rewardGold: 24, rewardPts: 12 },
@@ -169,7 +290,7 @@ export function isSolidFarmTile(tx, ty) {
   if (tx <= 0 || ty <= 0 || ty >= ROWS - 1) return true;
   if (tx >= COLS - 1 && !(ty === 4 || ty === 5)) return true;
 
-  // Bangunan & kolam
+  // Bangunan, kolam & mesin olahan
   if (inRect(tx, ty, HOUSE)) return true;
   if (inRect(tx, ty, MINE_GATE)) return true;
   if (inRect(tx, ty, SHOP)) return true;
@@ -177,6 +298,8 @@ export function isSolidFarmTile(tx, ty) {
   if (inRect(tx, ty, POND)) return true;
   if (tx === BIN.x && ty === BIN.y) return true;
   if (tx === QUEST_BOARD.x && ty === QUEST_BOARD.y) return true;
+  if (tx === CHEESE_STATION.x && ty === CHEESE_STATION.y) return true;
+  if (tx === JAM_STATION.x && ty === JAM_STATION.y) return true;
 
   return false;
 }

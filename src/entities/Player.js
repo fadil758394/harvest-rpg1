@@ -125,8 +125,9 @@ export class Player extends Renderable {
         this.facing = vy < 0 ? "up" : "down";
       }
 
-      const stepX = vx * this.speed * dtSec;
-      const stepY = vy * this.speed * dtSec;
+      const effectiveSpeed = store.speedBuffTimer > 0 ? this.speed * 1.35 : this.speed;
+      const stepX = vx * effectiveSpeed * dtSec;
+      const stepY = vy * effectiveSpeed * dtSec;
 
       if (stepX !== 0 && this.canOccupy(this.pos.x + stepX, this.pos.y)) {
         this.pos.x += stepX;

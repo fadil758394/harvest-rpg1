@@ -1,6 +1,7 @@
 import { Renderable, loader } from "melonjs";
 import {
   COLS,
+  COW_PASTURE,
   ROWS,
   TILE,
   WORLD_WIDTH,
@@ -109,6 +110,17 @@ export class FarmTerrain extends Renderable {
     renderer.setColor("rgba(255, 255, 255, 0.45)");
     renderer.fillRect(px + 20 + ripple, py + 40, 32, 3);
     renderer.fillRect(px + 70 - ripple, py + 90, 40, 3);
+
+    // 4b. Padang Sapi selatan (pagar kayu)
+    const cx = COW_PASTURE.x1 * TILE;
+    const cy = COW_PASTURE.y1 * TILE;
+    const cw = (COW_PASTURE.x2 - COW_PASTURE.x1 + 1) * TILE;
+    const ch = (COW_PASTURE.y2 - COW_PASTURE.y1 + 1) * TILE;
+    renderer.setColor("rgba(118, 178, 72, 0.35)");
+    renderer.fillRect(cx, cy, cw, ch);
+    renderer.setColor("#7c4f28");
+    renderer.strokeRect(cx + 2, cy + 2, cw - 4, ch - 4);
+    renderer.strokeRect(cx + 5, cy + 5, cw - 10, ch - 10);
 
     // 5. Pohon pembatas pinggir peta
     const treeKey =

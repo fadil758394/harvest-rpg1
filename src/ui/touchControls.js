@@ -8,10 +8,12 @@ export const touchInput = {
   active: false,
 };
 
-export function initTouchControls({ onAction } = {}) {
+export function initTouchControls({ onAction, onInventory, onQuickEat } = {}) {
   const stick = document.getElementById("analog-stick");
   const knob = document.getElementById("analog-knob");
   const btnAction = document.getElementById("btn-touch-action");
+  const btnInv = document.getElementById("btn-touch-inv");
+  const btnEat = document.getElementById("btn-touch-eat");
 
   let activePointerId = null;
 
@@ -83,6 +85,20 @@ export function initTouchControls({ onAction } = {}) {
     btnAction.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       onAction();
+    });
+  }
+
+  if (btnInv && onInventory) {
+    btnInv.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      onInventory();
+    });
+  }
+
+  if (btnEat && onQuickEat) {
+    btnEat.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      onQuickEat();
     });
   }
 }
