@@ -2542,8 +2542,10 @@
   function updateCamera() {
     const worldW = COLS * TILE;
     const worldH = ROWS * TILE;
-    const targetX = Math.max(0, Math.min(worldW - canvas.width, player.x - canvas.width / 2));
-    const targetY = Math.max(0, Math.min(worldH - canvas.height, player.y - canvas.height / 2));
+    const maxCamX = Math.max(0, worldW - canvas.width);
+    const maxCamY = Math.max(0, worldH - canvas.height);
+    const targetX = Math.max(0, Math.min(maxCamX, player.x - canvas.width / 2));
+    const targetY = Math.max(0, Math.min(maxCamY, player.y - canvas.height / 2));
     cam.x += (targetX - cam.x) * 0.16;
     cam.y += (targetY - cam.y) * 0.16;
   }
@@ -3493,6 +3495,131 @@
     const muted = AudioFX.toggleMute();
     e.currentTarget.textContent = muted ? "🔇" : "🔊";
   });
+
+  // Mode Landscape & Fullscreen Responsif (HP / Mobile)
+  const btnFullscreen = document.getElementById("btn-fullscreen");
+  const rotateOverlay = document.getElementById("rotate-overlay");
+  const btnEnterLandscapeFs = document.getElementById("btn-enter-landscape-fs");
+  const btnDismissRotate = document.getElementById("btn-dismiss-rotate");
+  let rotateDismissed = false;
+
+  const isMobileDevice = () =>
+    (window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches) ||
+    ("ontouchstart" in window && Math.min(window.innerWidth, window.innerHeight) <= 900) ||
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+
+  const isFullscreenActive = () =>
+    !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+
+  function syncMobileViewport() {
+    const vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
+    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    const isLandscape = vw > vh;
+    const mobile = isMobileDevice();
+    const isMobileLandscape = isLandscape && (mobile || vh <= 540);
+    const fsActive = isFullscreenActive();
+
+    document.body.classList.toggle("mobile-landscape", isMobileLandscape);
+    document.body.classList.toggle("is-fullscreen", fsActive);
+
+    if (btnFullscreen) {
+      btnFullscreen.textContent = fsActive ? "🗗" : "⛶";
+      btnFullscreen.title = fsActive ? "Keluar Layar Penuh" : "Layar Penuh (Fullscreen)";
+    }
+
+    if (rotateOverlay) {
+      const shouldShowRotate = mobile && !isLandscape && !rotateDismissed;
+      rotateOverlay.classList.toggle("hidden", !shouldShowRotate);
+    }
+
+    // Sesuaikan resolusi canvas secara dinamis di mode landscape HP agar penuh tanpa gepeng
+    if (isMobileLandscape) {
+      const worldW = COLS * TILE;
+      const worldH = ROWS * TILE;
+      const aspect = Math.max(1.2, vw / Math.max(1, vh));
+      let targetH = 540;
+      let targetW = Math.round(targetH * aspect);
+      if (targetW > worldW) {
+        targetW = worldW;
+        targetH = Math.round(targetW / aspect);
+      }
+      targetH = Math.min(worldH, Math.max(360, targetH));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+    } else if (canvas.width !== 864 || canvas.height !== 624) {
+      canvas.width = 864;
+      canvas.height = 624;
+    }
+  }
+
+  async function enterFullscreenLandscape() {
+    const rootEl = document.documentElement;
+    try {
+      if (!isFullscreenActive()) {
+        if (rootEl.requestFullscreen) {
+          await rootEl.requestFullscreen({ navigationUI: "hide" });
+        } else if (rootEl.webkitRequestFullscreen) {
+          await rootEl.webkitRequestFullscreen();
+        }
+      }
+    } catch (_) {}
+
+    if (isMobileDevice() && screen.orientation && screen.orientation.lock) {
+      try {
+        await screen.orientation.lock("landscape");
+      } catch (_) {}
+    }
+
+    setTimeout(syncMobileViewport, 80);
+  }
+
+  async function toggleFullscreen() {
+    if (isFullscreenActive()) {
+      try {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+      } catch (_) {}
+      if (screen.orientation && screen.orientation.unlock) {
+        try { screen.orientation.unlock(); } catch (_) {}
+      }
+      setTimeout(syncMobileViewport, 80);
+    } else {
+      await enterFullscreenLandscape();
+    }
+  }
+
+  if (btnFullscreen) {
+    btnFullscreen.addEventListener("click", () => {
+      toggleFullscreen();
+    });
+  }
+
+  if (btnEnterLandscapeFs) {
+    btnEnterLandscapeFs.addEventListener("click", async () => {
+      await enterFullscreenLandscape();
+      if (window.innerWidth <= window.innerHeight) {
+        showToast("Putar HP ke posisi mendatar (landscape) untuk layar penuh.");
+      }
+    });
+  }
+
+  if (btnDismissRotate) {
+    btnDismissRotate.addEventListener("click", () => {
+      rotateDismissed = true;
+      if (rotateOverlay) rotateOverlay.classList.add("hidden");
+    });
+  }
+
+  window.addEventListener("resize", syncMobileViewport);
+  window.addEventListener("orientationchange", () => setTimeout(syncMobileViewport, 140));
+  document.addEventListener("fullscreenchange", syncMobileViewport);
+  document.addEventListener("webkitfullscreenchange", syncMobileViewport);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", syncMobileViewport);
+  }
+  syncMobileViewport();
 
   document.getElementById("btn-close-shop").addEventListener("click", closeModals);
   document.getElementById("btn-close-quest").addEventListener("click", closeModals);

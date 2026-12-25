@@ -3,7 +3,7 @@
   "short_name": "Harvest Valley",
   "description": "Game RPG pertanian 16-bit co-op dengan dungeon, dapur memasak, pedagang langka, dan BGM.",
   "start_url": "./index.html",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#241914",
   "theme_color": "#3a5a40",
