@@ -24,6 +24,8 @@ import {
 } from "../state/gameState.js";
 import { AudioFX } from "../systems/audio.js";
 import { cookingJob, eatFood, startCookingFood } from "../systems/cooking.js";
+import { openRuteTimurJournal } from "../systems/story.js";
+import { closeDialogue } from "./dialogue.js";
 import { showToast } from "./hud.js";
 
 let activeShopTab = "seeds";
@@ -31,6 +33,7 @@ let activeInvTab = "all";
 
 export function closeModals() {
   if (store.activeModal === "fishing") return;
+  closeDialogue();
   store.activeModal = null;
   for (const id of ["shop-modal", "quest-modal", "save-modal", "inventory-modal", "cook-modal"]) {
     document.getElementById(id)?.classList.add("hidden");
@@ -39,6 +42,11 @@ export function closeModals() {
 
 export function openModal(type, subTab = null) {
   if (store.activeModal === "fishing") return;
+  if (type === "journal") {
+    closeModals();
+    openRuteTimurJournal();
+    return;
+  }
   closeModals();
   store.activeModal = type;
 

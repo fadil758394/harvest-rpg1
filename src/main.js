@@ -58,7 +58,7 @@ async function bootstrap() {
     onOpenModal: (type, subTab) => openModal(type, subTab),
   });
 
-  showToast("Tahap 4 siap! Coba 🎣 Mancing di Kolam (tombol 9), 🍳 Dapur, 🎒 Inventory & 🧀 Mesin Olahan!");
+  showToast("Tahap 5 siap! Temui 👨‍🌾 Pak Darma di depan Kios, 🎒 Raka di jalur timur, atau buka 📖 Jurnal Cerita!");
 }
 
 void bootstrap().catch((err) => {

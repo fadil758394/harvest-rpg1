@@ -15,6 +15,7 @@ import {
 import { FarmTerrain } from "../renderables/FarmTerrain.js";
 import { FarmPlots } from "../renderables/FarmPlots.js";
 import { FarmAnimals } from "../renderables/FarmAnimals.js";
+import { FarmNPCs } from "../renderables/FarmNPCs.js";
 import { WorldProp } from "../renderables/WorldProp.js";
 import { AtmosphereOverlay } from "../renderables/AtmosphereOverlay.js";
 import { Player } from "../entities/Player.js";
@@ -22,6 +23,7 @@ import { advanceClock, interactTile, startSleep } from "../systems/farming.js";
 import { tickFishing } from "../systems/fishing.js";
 import { tickCooking } from "../systems/cooking.js";
 import { tickArtisan } from "../systems/artisan.js";
+import { setupMerchantForToday, tickMerchant } from "../systems/story.js";
 import { showSleepOverlay, showToast } from "../ui/hud.js";
 import { openModal, refreshOpenModal } from "../ui/modals.js";
 
@@ -38,6 +40,7 @@ class ClockTicker extends Renderable {
     tickFishing(dtSec);
     tickCooking(dtSec, refreshOpenModal);
     tickArtisan(dtSec);
+    tickMerchant(dtSec);
     return true;
   }
 
@@ -45,9 +48,9 @@ class ClockTicker extends Renderable {
 }
 
 /**
- * Scene Kebun (Farm) versi melonJS — Tahap 4:
- * Terrain, petak lahan, bangunan, hewan ternak & mesin olahan,
- * Player + interaksi lengkap, mancing, dapur masak, dan atmosfer.
+ * Scene Kebun (Farm) versi melonJS — Tahap 5:
+ * Terrain, petak lahan, bangunan, hewan ternak, NPC Pak Darma & Raka
+ * (cerita Rute Timur), mancing, dapur masak, mesin olahan, dan atmosfer.
  */
 export class FarmStage extends Stage {
   onResetEvent() {
@@ -62,6 +65,8 @@ export class FarmStage extends Stage {
         }
       },
     };
+
+    setupMerchantForToday();
 
     this.terrain = new FarmTerrain();
     game.world.addChild(this.terrain, 1);
@@ -105,6 +110,9 @@ export class FarmStage extends Stage {
 
     this.animals = new FarmAnimals();
     game.world.addChild(this.animals, 6);
+
+    this.npcs = new FarmNPCs();
+    game.world.addChild(this.npcs, 8);
 
     this.player = new Player(2 * TILE, 4 * TILE, (tx, ty, facing) => {
       interactTile(tx, ty, { ...this.callbacks, facing });

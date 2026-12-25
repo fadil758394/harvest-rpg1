@@ -161,6 +161,10 @@ export function initHUD({ onSleepClick, onOpenModal } = {}) {
     onOpenModal?.("cook");
   });
 
+  document.getElementById("btn-journal")?.addEventListener("click", () => {
+    onOpenModal?.("journal");
+  });
+
   document.getElementById("btn-shop")?.addEventListener("click", () => {
     onOpenModal?.("shop");
   });

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Harvest Valley — melonJS (Tahap 4)</title>
+  <title>Harvest Valley — melonJS (Tahap 5)</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌾</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -104,7 +104,7 @@
           <div class="bar"><div id="ui-water-bar" class="bar-fill water"></div></div>
           <small id="ui-water-text">12/12</small>
         </div>
-        <span class="migration-pill">melonJS · Tahap 4</span>
+        <span class="migration-pill">melonJS · Tahap 5</span>
       </div>
 
       <div class="hud-right">
@@ -112,6 +112,7 @@
         <span class="badge basket" title="Kapasitas Keranjang (Jual di Shipping Bin)">🧺 <strong id="ui-basket">0/12</strong></span>
         <button id="btn-inventory" class="icon-btn inv-btn" title="Inventory & Skill (I)">🎒</button>
         <button id="btn-cook" class="icon-btn" title="Dapur Masak">🍳</button>
+        <button id="btn-journal" class="icon-btn" title="Jurnal Cerita Rute Timur">📖</button>
         <button id="btn-shop" class="icon-btn" title="Kios Pak Tani">🏪</button>
         <button id="btn-quest" class="icon-btn rel-btn" title="Papan Misi">
           📋<span id="quest-dot" class="dot hidden"></span>
@@ -126,6 +127,13 @@
 
     <main class="stage-wrap">
       <div id="melon-screen"></div>
+
+      <!-- Kotak Dialog NPC & Cerita Rute Timur -->
+      <div id="dialogue-box" class="dialogue-box hidden">
+        <div id="dlg-speaker" class="dlg-speaker">👨‍🌾 Pak Darma</div>
+        <p id="dlg-text" class="dlg-text"></p>
+        <div id="dlg-choices" class="dlg-choices"></div>
+      </div>
 
       <!-- Indikator Proses Memasak -->
       <div id="cook-hud-pill" class="cook-hud-pill cook-float-hud hidden">

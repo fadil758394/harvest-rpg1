@@ -33,6 +33,16 @@ import {
 import { AudioFX } from "./audio.js";
 import { startFishing } from "./fishing.js";
 import { interactArtisan, interactCowPasture } from "./artisan.js";
+import {
+  DARMA_POS,
+  getRT,
+  hasDarmaStory,
+  interactDarma,
+  interactRaka,
+  merchant,
+  setupMerchantForToday,
+} from "./story.js";
+import { TILE } from "../config/world.js";
 
 function useStamina(cost, showToast) {
   const st = store.state;
@@ -152,6 +162,7 @@ export function startSleep(reason, callbacks = {}) {
 
   store.save();
   store.notify();
+  setupMerchantForToday();
 
   if (callbacks.onResetPlayer) {
     callbacks.onResetPlayer();
@@ -171,6 +182,22 @@ export function interactTile(tx, ty, callbacks = {}) {
   const openModal = callbacks.openModal || (() => {});
   const facing = callbacks.facing || "down";
   const st = store.state;
+
+  // 0a. Interaksi langsung dengan Raka (saat parkir di jalur timur)
+  if (merchant.state === "parked") {
+    const rtx = Math.floor((merchant.x + 22) / TILE);
+    const rty = Math.floor((merchant.y + 24) / TILE);
+    if (Math.abs(tx - rtx) <= 1 && Math.abs(ty - rty) <= 1) {
+      interactRaka();
+      return;
+    }
+  }
+
+  // 0b. Interaksi langsung dengan Pak Darma di depan Kios
+  if (tx === DARMA_POS.tx && ty === DARMA_POS.ty) {
+    interactDarma(openModal);
+    return;
+  }
 
   // 1. Pintu Rumah -> Tidur ke hari berikutnya
   if (tx === HOUSE.doorX && ty === HOUSE.doorY) {
@@ -200,6 +227,7 @@ export function interactTile(tx, ty, callbacks = {}) {
       showToast("Keranjang panen masih kosong!");
     } else {
       st.gold += totalGold;
+      getRT(st).earnedSeason = (getRT(st).earnedSeason || 0) + totalGold;
       updateQuests("sell_gold", totalGold);
       AudioFX.coin();
       const { isFestival } = getSeasonInfo(st);
@@ -218,9 +246,13 @@ export function interactTile(tx, ty, callbacks = {}) {
     return;
   }
 
-  // 5. Kios Pak Tani
+  // 5. Kios Pak Tani (jika ada cerita baru Pak Darma, putar dialog dulu)
   if (inRect(tx, ty, SHOP)) {
-    openModal("shop");
+    if (hasDarmaStory()) {
+      interactDarma(openModal);
+    } else {
+      openModal("shop");
+    }
     return;
   }
 
