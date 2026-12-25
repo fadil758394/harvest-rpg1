@@ -1,4 +1,4 @@
-const CACHE_NAME = "harvest-valley-v9";
+const CACHE_NAME = "harvest-valley-v10";
 const CORE_ASSETS = [
   "./",
   "./index.html",

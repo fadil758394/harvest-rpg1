@@ -1010,9 +1010,19 @@
       }
     }
 
-    player.x = 2.5 * TILE;
-    player.y = 4.4 * TILE;
-    player.facing = "down";
+    if (currentZone === "home") {
+      player.x = 3.5 * TILE;
+      player.y = 3.5 * TILE;
+      player.facing = "right";
+      if (typeof cam !== "undefined") {
+        cam.x = 0;
+        cam.y = 0;
+      }
+    } else {
+      player.x = 2.5 * TILE;
+      player.y = 4.4 * TILE;
+      player.facing = "down";
+    }
 
     fadeTitle.textContent = `${season.icon} ${season.name} — Hari ${dayInSeason}/7`;
     if (isFestival) {
@@ -10360,18 +10370,19 @@ Hubungan: ${formatHeartsBar(hearts)} (${s.points}/100 poin)`,
   };
 
   // Pastikan setelah bangun tidur di hari berikutnya, pemain bangun di samping kasur di dalam rumah!
-  const _v16OrigFinishSleep = typeof finishSleep === "function" ? finishSleep : null;
-  if (_v16OrigFinishSleep) {
-    finishSleep = function () {
-      _v16OrigFinishSleep();
+  const _v16OrigStartSleep = startSleep;
+  startSleep = function (reason) {
+    const prevDay = state.day;
+    _v16OrigStartSleep(reason);
+    if (state.day > prevDay) {
       currentZone = "home";
       player.x = 3.5 * TILE;
       player.y = 3.5 * TILE;
       player.facing = "right";
       cam.x = 0;
       cam.y = 0;
-    };
-  }
+    }
+  };
 
   // Renderer Interior Rumah Hangat & Cozy
   zoneHooks.renderHome = function (timeSec) {
