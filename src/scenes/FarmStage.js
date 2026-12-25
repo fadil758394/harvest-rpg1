@@ -1,5 +1,6 @@
 import { Renderable, Stage, game } from "melonjs";
 import {
+  COLS,
   TILE,
   WORLD_WIDTH,
   WORLD_HEIGHT,
@@ -12,6 +13,8 @@ import {
   CHEESE_STATION,
   JAM_STATION,
 } from "../config/world.js";
+import { sceneContext, switchScene } from "../config/scenes.js";
+import { store } from "../state/gameState.js";
 import { FarmTerrain } from "../renderables/FarmTerrain.js";
 import { FarmPlots } from "../renderables/FarmPlots.js";
 import { FarmAnimals } from "../renderables/FarmAnimals.js";
@@ -24,14 +27,17 @@ import { tickFishing } from "../systems/fishing.js";
 import { tickCooking } from "../systems/cooking.js";
 import { tickArtisan } from "../systems/artisan.js";
 import { setupMerchantForToday, tickMerchant } from "../systems/story.js";
+import { tickContestAndRush } from "../systems/contest.js";
+import { RemotePlayers, syncMyPosition } from "../systems/multiplayer.js";
 import { showSleepOverlay, showToast } from "../ui/hud.js";
 import { openModal, refreshOpenModal } from "../ui/modals.js";
 
 class ClockTicker extends Renderable {
-  constructor(callbacks) {
+  constructor(callbacks, stageRef) {
     super(0, 0, 1, 1);
     this.alwaysUpdate = true;
     this.callbacks = callbacks;
+    this.stageRef = stageRef;
   }
 
   update(dt) {
@@ -41,6 +47,15 @@ class ClockTicker extends Renderable {
     tickCooking(dtSec, refreshOpenModal);
     tickArtisan(dtSec);
     tickMerchant(dtSec);
+    tickContestAndRush(dtSec);
+
+    const p = this.stageRef.player;
+    syncMyPosition(p, dtSec);
+
+    // Transisi walk-in ke Desa Lembah lewat jalur timur (x >= COLS - 1.35, y baris 4..5)
+    if (p && !store.isSleeping && !store.activeModal && p.pos.x >= (COLS - 1.35) * TILE && p.pos.y >= 3.4 * TILE && p.pos.y <= 5.6 * TILE) {
+      switchScene("village", { x: 1.5 * TILE, y: 4.5 * TILE, facing: "right" });
+    }
     return true;
   }
 
@@ -48,9 +63,7 @@ class ClockTicker extends Renderable {
 }
 
 /**
- * Scene Kebun (Farm) versi melonJS — Tahap 5:
- * Terrain, petak lahan, bangunan, hewan ternak, NPC Pak Darma & Raka
- * (cerita Rute Timur), mancing, dapur masak, mesin olahan, dan atmosfer.
+ * Scene Kebun (Farm) versi melonJS — Lengkap (Tahap 1–8).
  */
 export class FarmStage extends Stage {
   onResetEvent() {
@@ -114,15 +127,25 @@ export class FarmStage extends Stage {
     this.npcs = new FarmNPCs();
     game.world.addChild(this.npcs, 8);
 
-    this.player = new Player(2 * TILE, 4 * TILE, (tx, ty, facing) => {
-      interactTile(tx, ty, { ...this.callbacks, facing });
-    });
+    this.remotes = new RemotePlayers();
+    game.world.addChild(this.remotes, 9);
+
+    const spawnX = sceneContext.spawnX ?? 2 * TILE;
+    const spawnY = sceneContext.spawnY ?? 4 * TILE;
+    this.player = new Player(
+      spawnX,
+      spawnY,
+      (tx, ty, facing) => {
+        interactTile(tx, ty, { ...this.callbacks, facing });
+      },
+      { facing: sceneContext.spawnFacing || "down" }
+    );
     game.world.addChild(this.player, 10);
 
     this.atmosphere = new AtmosphereOverlay();
     game.world.addChild(this.atmosphere, 20);
 
-    this.clock = new ClockTicker(this.callbacks);
+    this.clock = new ClockTicker(this.callbacks, this);
     game.world.addChild(this.clock, 0);
 
     game.viewport.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);

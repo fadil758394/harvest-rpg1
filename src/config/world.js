@@ -236,10 +236,56 @@ export const FOOD_DEFS = {
   },
 };
 
+export const ORE_INFO = {
+  copper: { id: "copper", name: "Tembaga", icon: "🪨", color: "#d97706", sell: 12 },
+  gold_ore: { id: "gold_ore", name: "Bijih Emas", icon: "✨", color: "#facc15", sell: 28 },
+  crystal: { id: "crystal", name: "Kristal Bintang", icon: "💎", color: "#38bdf8", sell: 55 },
+};
+
+export const GEAR_DEFS = {
+  stone_ring: {
+    id: "stone_ring",
+    name: "Cincin Batu Penjaga",
+    icon: "💍",
+    desc: "Mengurangi damage monster -30%",
+    costGold: 220,
+    reqOres: { copper: 4 },
+  },
+  wind_boots: {
+    id: "wind_boots",
+    name: "Sepatu Angin",
+    icon: "👢",
+    desc: "Kecepatan gerak permanen +18%",
+    costGold: 320,
+    reqOres: { copper: 3, gold_ore: 2 },
+  },
+  crit_amulet: {
+    id: "crit_amulet",
+    name: "Jimat Kristal",
+    icon: "🔮",
+    desc: "Max HP +20 & peluang Crit +25%",
+    costGold: 480,
+    reqOres: { gold_ore: 3, crystal: 2 },
+  },
+};
+
+// Koordinat Desa Lembah (26x18)
+export const V_GATE_TO_FARM = { x1: 0, x2: 1, y1: 4, y2: 5 };
+export const V_BAKERY = { x1: 5, x2: 7, y1: 2, y2: 4 };
+export const V_SMITHY = { x1: 11, x2: 13, y1: 2, y2: 4 };
+export const V_HOUSE1 = { x1: 18, x2: 20, y1: 2, y2: 4 };
+export const V_HOUSE2 = { x1: 18, x2: 20, y1: 11, y2: 13 };
+export const V_HOUSE3 = { x1: 5, x2: 7, y1: 11, y2: 13 };
+export const V_FOUNTAIN = { x1: 11, x2: 13, y1: 7, y2: 9 };
+export const V_NEWS_BOARD = { x: 4, y: 6 };
+export const V_DONATION_STATUE = { x: 12, y: 12 };
+
 export const QUEST_POOL = [
   { type: "harvest_any", title: "Petani Rajin", desc: "Panen 5 tanaman apa saja", target: 5, rewardGold: 14, rewardPts: 8 },
   { type: "sell_gold", title: "Hasil Pasar", desc: "Dapatkan 65G dari Shipping Bin", target: 65, rewardGold: 19, rewardPts: 10 },
   { type: "catch_fish", title: "Pemancing Andal", desc: "Tangkap 3 ikan di Kolam", target: 3, rewardGold: 24, rewardPts: 12 },
+  { type: "slay_monster", title: "Penjaga Lembah", desc: "Kalahkan 4 Monster di Gua Tambang", target: 4, rewardGold: 30, rewardPts: 14 },
+  { type: "mine_ore", title: "Penambang Gua", desc: "Tambang 5 batu bijih di Gua Tambang", target: 5, rewardGold: 28, rewardPts: 12 },
   { type: "collect_egg", title: "Peternak Pemula", desc: "Ambil 3 Telur dari Kandang Ayam", target: 3, rewardGold: 21, rewardPts: 10 },
   { type: "harvest_crop", crop: "turnip", title: "Panen Wortel", desc: "Panen 4 Wortel segar", target: 4, rewardGold: 16, rewardPts: 8 },
   { type: "harvest_crop", crop: "strawberry", title: "Manisnya Stroberi", desc: "Panen 3 Stroberi", target: 3, rewardGold: 24, rewardPts: 12 },
@@ -253,9 +299,6 @@ export function inRect(tx, ty, rect) {
   return tx >= rect.x1 && tx <= rect.x2 && ty >= rect.y1 && ty <= rect.y2;
 }
 
-/**
- * Area kerja alat berdasarkan level upgrade (Lv.1: 1x1, Lv.2: 1x3 ke depan, Lv.3: 3x3).
- */
 export function getToolArea(tx, ty, level = 1, facing = "down") {
   if (level <= 1) return [{ x: tx, y: ty }];
   if (level === 2) {
@@ -282,15 +325,10 @@ export function getToolArea(tx, ty, level = 1, facing = "down") {
   return tiles;
 }
 
-/**
- * Cek apakah tile (tx, ty) di map Farm padat (tidak bisa dilewati player).
- */
 export function isSolidFarmTile(tx, ty) {
-  // Pembatas pinggir peta (kecuali jalur timur di y=4..5 menuju desa)
   if (tx <= 0 || ty <= 0 || ty >= ROWS - 1) return true;
   if (tx >= COLS - 1 && !(ty === 4 || ty === 5)) return true;
 
-  // Bangunan, kolam & mesin olahan
   if (inRect(tx, ty, HOUSE)) return true;
   if (inRect(tx, ty, MINE_GATE)) return true;
   if (inRect(tx, ty, SHOP)) return true;
@@ -300,6 +338,22 @@ export function isSolidFarmTile(tx, ty) {
   if (tx === QUEST_BOARD.x && ty === QUEST_BOARD.y) return true;
   if (tx === CHEESE_STATION.x && ty === CHEESE_STATION.y) return true;
   if (tx === JAM_STATION.x && ty === JAM_STATION.y) return true;
+
+  return false;
+}
+
+export function isSolidVillageTile(tx, ty) {
+  if (ty <= 0 || ty >= ROWS - 1 || tx >= COLS - 1) return true;
+  if (tx <= 0 && !(ty === 4 || ty === 5)) return true;
+
+  if (inRect(tx, ty, V_BAKERY)) return true;
+  if (inRect(tx, ty, V_SMITHY)) return true;
+  if (inRect(tx, ty, V_HOUSE1)) return true;
+  if (inRect(tx, ty, V_HOUSE2)) return true;
+  if (inRect(tx, ty, V_HOUSE3)) return true;
+  if (inRect(tx, ty, V_FOUNTAIN)) return true;
+  if (tx === V_NEWS_BOARD.x && ty === V_NEWS_BOARD.y) return true;
+  if (tx === V_DONATION_STATUE.x && ty === V_DONATION_STATUE.y) return true;
 
   return false;
 }

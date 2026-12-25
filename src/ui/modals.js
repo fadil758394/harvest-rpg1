@@ -7,6 +7,7 @@ import {
   ITEMS,
   MAX_CHICKENS,
   MAX_COWS,
+  ORE_INFO,
 } from "../config/world.js";
 import {
   store,
@@ -19,12 +20,14 @@ import {
   getShopDiscount,
   getSkillXpReq,
   getWaterMax,
+  importLegacySave,
   makeQuestFromIndex,
   updateQuests,
 } from "../state/gameState.js";
 import { AudioFX } from "../systems/audio.js";
 import { cookingJob, eatFood, startCookingFood } from "../systems/cooking.js";
 import { openRuteTimurJournal } from "../systems/story.js";
+import { disconnectCoop, joinCoopRoom, mp, updateCoopStatusUI } from "../systems/multiplayer.js";
 import { closeDialogue } from "./dialogue.js";
 import { showToast } from "./hud.js";
 
@@ -35,7 +38,7 @@ export function closeModals() {
   if (store.activeModal === "fishing") return;
   closeDialogue();
   store.activeModal = null;
-  for (const id of ["shop-modal", "quest-modal", "save-modal", "inventory-modal", "cook-modal"]) {
+  for (const id of ["shop-modal", "quest-modal", "save-modal", "inventory-modal", "cook-modal", "coop-modal"]) {
     document.getElementById(id)?.classList.add("hidden");
   }
 }
@@ -68,6 +71,11 @@ export function openModal(type, subTab = null) {
   } else if (type === "cook") {
     renderCookModal();
     document.getElementById("cook-modal")?.classList.remove("hidden");
+  } else if (type === "coop") {
+    const nameIn = document.getElementById("coop-name-input");
+    if (nameIn && !nameIn.value) nameIn.value = mp.myName;
+    updateCoopStatusUI();
+    document.getElementById("coop-modal")?.classList.remove("hidden");
   }
 }
 
@@ -549,6 +557,25 @@ export function renderInventory() {
     });
   }
 
+  // Bijih Tambang (di tab Semua)
+  if (activeInvTab === "all") {
+    Object.entries(st.ores || {}).forEach(([id, qty]) => {
+      if (!qty || !ORE_INFO[id]) return;
+      count++;
+      const o = ORE_INFO[id];
+      const row = document.createElement("div");
+      row.className = "list-row";
+      row.innerHTML = `
+        <div class="list-info">
+          <strong>${o.icon} ${o.name} ×${qty}</strong>
+          <small>Bahan tempa Pedang &amp; Gear di Bengkel Bima (Desa Lembah)</small>
+        </div>
+        <span class="tag">⛏️ Bijih</span>
+      `;
+      list.appendChild(row);
+    });
+  }
+
   if (count === 0) {
     const empty = document.createElement("p");
     empty.className = "modal-sub";
@@ -560,11 +587,11 @@ export function renderInventory() {
 }
 
 export function initModals() {
-  for (const id of ["btn-close-shop", "btn-close-quest", "btn-close-save", "btn-close-inventory", "btn-close-cook"]) {
+  for (const id of ["btn-close-shop", "btn-close-quest", "btn-close-save", "btn-close-inventory", "btn-close-cook", "btn-close-coop"]) {
     document.getElementById(id)?.addEventListener("click", closeModals);
   }
 
-  for (const id of ["shop-modal", "quest-modal", "save-modal", "inventory-modal", "cook-modal"]) {
+  for (const id of ["shop-modal", "quest-modal", "save-modal", "inventory-modal", "cook-modal", "coop-modal"]) {
     const modal = document.getElementById(id);
     modal?.addEventListener("click", (e) => {
       if (e.target === modal) closeModals();
@@ -607,10 +634,32 @@ export function initModals() {
     }
   });
 
+  document.getElementById("btn-import-legacy")?.addEventListener("click", () => {
+    if (importLegacySave()) {
+      AudioFX.upgrade();
+      closeModals();
+      showToast("✨ Save versi lama (harvest_rpg1_dev_v3) berhasil dimigrasi ke melonJS!");
+    } else {
+      AudioFX.error();
+      showToast("Tidak ditemukan save versi lama di browser ini.");
+    }
+  });
+
   document.getElementById("btn-reset-save-modal")?.addEventListener("click", () => {
     store.reset();
     closeModals();
     showToast("🔄 Save melonJS direset ke Hari 1!");
+  });
+
+  document.getElementById("btn-coop-join")?.addEventListener("click", () => {
+    const name = document.getElementById("coop-name-input")?.value || "";
+    const room = document.getElementById("coop-room-input")?.value || "";
+    joinCoopRoom(room, name);
+  });
+
+  document.getElementById("btn-coop-leave")?.addEventListener("click", () => {
+    disconnectCoop();
+    showToast("Keluar dari Room Co-op (kembali ke mode Solo).");
   });
 
   window.addEventListener("keydown", (e) => {

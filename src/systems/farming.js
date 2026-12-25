@@ -33,6 +33,7 @@ import {
 import { AudioFX } from "./audio.js";
 import { startFishing } from "./fishing.js";
 import { interactArtisan, interactCowPasture } from "./artisan.js";
+import { addContestScore } from "./contest.js";
 import {
   DARMA_POS,
   getRT,
@@ -42,7 +43,8 @@ import {
   merchant,
   setupMerchantForToday,
 } from "./story.js";
-import { TILE } from "../config/world.js";
+import { MINE_GATE, TILE } from "../config/world.js";
+import { switchScene } from "../config/scenes.js";
 
 function useStamina(cost, showToast) {
   const st = store.state;
@@ -253,6 +255,13 @@ export function interactTile(tx, ty, callbacks = {}) {
     } else {
       openModal("shop");
     }
+    return;
+  }
+
+  // 5b. Gerbang Gua Tambang -> masuk ke MineStage
+  if (inRect(tx, ty, MINE_GATE)) {
+    AudioFX.footstep();
+    switchScene("mine", { mineFloor: 1 });
     return;
   }
 

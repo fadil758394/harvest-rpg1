@@ -1,9 +1,11 @@
 import { HOTBAR_ITEMS, MAX_STAMINA } from "../config/world.js";
+import { sceneContext } from "../config/scenes.js";
 import {
   store,
   formatTime,
   getBasketMax,
   getBasketTotal,
+  getMaxHp,
   getSeasonInfo,
   getWaterMax,
   hasClaimableQuest,
@@ -63,6 +65,8 @@ export function renderHUD() {
   const elDay = document.getElementById("ui-day");
   const elTime = document.getElementById("ui-time");
   const elWeather = document.getElementById("ui-weather");
+  const elHpBar = document.getElementById("ui-hp-bar");
+  const elHpText = document.getElementById("ui-hp-text");
   const elStamBar = document.getElementById("ui-stamina-bar");
   const elStamText = document.getElementById("ui-stamina-text");
   const elWaterBar = document.getElementById("ui-water-bar");
@@ -75,6 +79,11 @@ export function renderHUD() {
   if (elDay) elDay.textContent = String(dayInSeason);
   if (elTime) elTime.textContent = formatTime(st.minutes);
   if (elWeather) elWeather.textContent = st.weather === "rain" ? "🌧️ Hujan" : "☀️ Cerah";
+
+  const maxHp = getMaxHp(st);
+  const hpPct = Math.max(0, Math.min(100, (st.hp / maxHp) * 100));
+  if (elHpBar) elHpBar.style.width = `${hpPct}%`;
+  if (elHpText) elHpText.textContent = String(Math.floor(st.hp));
 
   const stamPct = Math.max(0, Math.min(100, (st.stamina / MAX_STAMINA) * 100));
   if (elStamBar) elStamBar.style.width = `${stamPct}%`;
@@ -177,6 +186,10 @@ export function initHUD({ onSleepClick, onOpenModal } = {}) {
     onOpenModal?.("save");
   });
 
+  document.getElementById("btn-coop")?.addEventListener("click", () => {
+    onOpenModal?.("coop");
+  });
+
   document.getElementById("btn-quick-sleep")?.addEventListener("click", () => {
     onSleepClick?.();
   });
@@ -184,7 +197,7 @@ export function initHUD({ onSleepClick, onOpenModal } = {}) {
   const btnBgm = document.getElementById("btn-bgm");
   if (btnBgm) {
     btnBgm.addEventListener("click", () => {
-      const on = AudioFX.toggleBgm();
+      const on = AudioFX.toggleBgm(sceneContext.current);
       btnBgm.textContent = on ? "🎶" : "🎵";
       showToast(on ? "🎶 Musik latar menyala" : "🎵 Musik latar dimatikan");
     });

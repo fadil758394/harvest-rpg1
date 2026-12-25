@@ -37,11 +37,14 @@ export const IMAGE_ASSETS = [
   { name: "crop_yam", type: "image", src: "assets/items/yam.png" },
   { name: "crop_pumpkin", type: "image", src: "assets/items/pumpkin.png" },
 
-  // Desa & Dungeon (siap dipakai di fase berikutnya)
+  // Desa & Dungeon
   { name: "bakery", type: "image", src: "assets/bakery.png" },
   { name: "smithy", type: "image", src: "assets/smithy.png" },
   { name: "fountain", type: "image", src: "assets/fountain.png" },
   { name: "statue", type: "image", src: "assets/statue.png" },
+  { name: "npc_sari", type: "image", src: "assets/npc_sari.png" },
+  { name: "npc_bima", type: "image", src: "assets/npc_bima.png" },
+  { name: "npc_lani", type: "image", src: "assets/npc_lani.png" },
   { name: "slime", type: "image", src: "assets/slime.png" },
   { name: "boss_slime", type: "image", src: "assets/boss_slime.png" },
   { name: "boss_golem", type: "image", src: "assets/boss_golem.png" },

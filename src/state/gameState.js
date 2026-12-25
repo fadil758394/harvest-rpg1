@@ -57,6 +57,12 @@ export function defaultState() {
       koi: 0,
     },
     upgrades: { hoe: 1, water: 1, basket: 1, farm: 0, sword: 1 },
+    ores: { copper: 0, gold_ore: 0, crystal: 0 },
+    gear: { stone_ring: false, wind_boots: false, crit_amulet: false },
+    deepestFloor: 1,
+    bestContestScore: 0,
+    villageDonation: 0,
+    fountainRestDay: 0,
     foods: {
       omelette: 1,
       herbal_tea: 0,
@@ -74,6 +80,11 @@ export function defaultState() {
       combat: { lv: 1, xp: 0 },
     },
     npc: { points: 0, talkedToday: false, giftedToday: false },
+    villageSocial: {
+      sari: { points: 0, talkedToday: false },
+      bima: { points: 0, talkedToday: false },
+      lani: { points: 0, talkedToday: false },
+    },
     quests: [
       makeQuestFromIndex(0, 1),
       makeQuestFromIndex(1, 2),
@@ -87,12 +98,15 @@ export function defaultState() {
 export function normalizeState(raw) {
   const base = defaultState();
   if (!raw || typeof raw !== "object") return base;
+  const maxHp = MAX_HP + (raw.gear?.crit_amulet ? 20 : 0);
   return {
     ...base,
     ...raw,
     seeds: { ...base.seeds, ...(raw.seeds || {}) },
     basket: { ...base.basket, ...(raw.basket || {}) },
     upgrades: { ...base.upgrades, ...(raw.upgrades || {}) },
+    ores: { ...base.ores, ...(raw.ores || {}) },
+    gear: { ...base.gear, ...(raw.gear || {}) },
     foods: { ...base.foods, ...(raw.foods || {}) },
     coop: { ...base.coop, ...(raw.coop || {}) },
     barn: { ...base.barn, ...(raw.barn || {}) },
@@ -103,10 +117,15 @@ export function normalizeState(raw) {
       combat: { ...base.skills.combat, ...(raw.skills?.combat || {}) },
     },
     npc: { ...base.npc, ...(raw.npc || {}) },
+    villageSocial: {
+      sari: { ...base.villageSocial.sari, ...(raw.villageSocial?.sari || {}) },
+      bima: { ...base.villageSocial.bima, ...(raw.villageSocial?.bima || {}) },
+      lani: { ...base.villageSocial.lani, ...(raw.villageSocial?.lani || {}) },
+    },
     quests: Array.isArray(raw.quests) && raw.quests.length ? raw.quests : base.quests,
     nextQuestIdx: typeof raw.nextQuestIdx === "number" ? raw.nextQuestIdx : base.nextQuestIdx,
     farm: { ...base.farm, ...(raw.farm || {}) },
-    hp: typeof raw.hp === "number" ? Math.max(0, Math.min(MAX_HP, raw.hp)) : MAX_HP,
+    hp: typeof raw.hp === "number" ? Math.max(0, Math.min(maxHp, raw.hp)) : maxHp,
     stamina:
       typeof raw.stamina === "number"
         ? Math.max(0, Math.min(MAX_STAMINA, raw.stamina))
@@ -272,6 +291,29 @@ export function gainSkillXp(skillId, amount, showToast = null, onLevelUp = null)
     if (showToast) showToast(`⭐ Skill ${names[skillId] || skillId} naik ke Level ${sk.lv}!`);
   }
   return leveled;
+}
+
+export function getMaxHp(st = store.state) {
+  return MAX_HP + (st.gear?.crit_amulet ? 20 : 0);
+}
+
+export function getSwordDamage(st = store.state) {
+  const lv = st.upgrades?.sword || 1;
+  const base = lv === 1 ? 22 : lv === 2 ? 38 : 58;
+  const skillBonus = ((st.skills?.combat?.lv || 1) - 1) * 3;
+  const powerMult = store.powerBuffTimer > 0 ? 1.35 : 1;
+  return Math.round((base + skillBonus) * powerMult);
+}
+
+export function importLegacySave() {
+  try {
+    const raw = localStorage.getItem("harvest_rpg1_dev_v3");
+    if (!raw) return false;
+    store.importRawJson(raw);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function formatTime(mins) {

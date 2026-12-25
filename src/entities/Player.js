@@ -17,22 +17,31 @@ const DIR_OFFSETS = {
 };
 
 /**
- * Karakter pemain dengan gerak keyboard + analog sentuh HP,
- * collision berbasis tile, suara langkah, dan aksi pada petak target.
+ * Karakter pemain lintas-scene (Farm, Mine, Village):
+ * - Gerak keyboard + analog sentuh HP
+ * - Collision callback per-scene (isSolidTile) & batas dunia kustom
+ * - Aksi interaksi (Space/E) & tebas pedang (F) + animasi slash
  */
 export class Player extends Renderable {
-  constructor(x, y, onAction = null) {
+  constructor(x, y, onAction = null, options = {}) {
     super(x, y, TILE, TILE);
     this.anchorPoint.set(0, 0);
     this.alwaysUpdate = true;
 
     this.speed = 185;
-    this.facing = "down";
+    this.facing = options.facing || "down";
     this.walkTimer = 0;
     this.stepSfxTimer = 0;
     this.swingTimer = 0;
+    this.slashTimer = 0;
+    this.invulnTimer = 0;
     this.moving = false;
+
     this.onAction = onAction;
+    this.onAttack = options.onAttack || null;
+    this.isSolidTile = options.isSolidTile || isSolidFarmTile;
+    this.worldWidth = options.worldWidth || WORLD_WIDTH;
+    this.worldHeight = options.worldHeight || WORLD_HEIGHT;
   }
 
   getCenter() {
@@ -57,6 +66,16 @@ export class Player extends Renderable {
     }
   }
 
+  triggerAttack() {
+    if (this.slashTimer > 0.08) return;
+    this.slashTimer = 0.22;
+    this.swingTimer = 0.16;
+    AudioFX.slash();
+    if (this.onAttack) {
+      this.onAttack(this.getCenter(), this.facing);
+    }
+  }
+
   canOccupy(nextX, nextY) {
     const padX = 12;
     const padTop = 20;
@@ -67,7 +86,7 @@ export class Player extends Renderable {
     const top = nextY + padTop;
     const bottom = nextY + this.height - padBottom;
 
-    if (left < 0 || top < 0 || right > WORLD_WIDTH || bottom > WORLD_HEIGHT) {
+    if (left < 0 || top < 0 || right > this.worldWidth || bottom > this.worldHeight) {
       return false;
     }
 
@@ -81,16 +100,16 @@ export class Player extends Renderable {
     for (const [cx, cy] of corners) {
       const tx = Math.floor(cx / TILE);
       const ty = Math.floor(cy / TILE);
-      if (isSolidFarmTile(tx, ty)) return false;
+      if (this.isSolidTile(tx, ty)) return false;
     }
     return true;
   }
 
   update(dt) {
     const dtSec = Math.min(dt / 1000, 0.05);
-    if (this.swingTimer > 0) {
-      this.swingTimer = Math.max(0, this.swingTimer - dtSec);
-    }
+    if (this.swingTimer > 0) this.swingTimer = Math.max(0, this.swingTimer - dtSec);
+    if (this.slashTimer > 0) this.slashTimer = Math.max(0, this.slashTimer - dtSec);
+    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dtSec);
 
     if (store.isSleeping || store.activeModal) {
       this.moving = false;
@@ -125,9 +144,12 @@ export class Player extends Renderable {
         this.facing = vy < 0 ? "up" : "down";
       }
 
-      const effectiveSpeed = store.speedBuffTimer > 0 ? this.speed * 1.35 : this.speed;
-      const stepX = vx * effectiveSpeed * dtSec;
-      const stepY = vy * effectiveSpeed * dtSec;
+      let mult = 1;
+      if (store.speedBuffTimer > 0) mult *= 1.35;
+      if (store.state.gear?.wind_boots) mult *= 1.18;
+
+      const stepX = vx * this.speed * mult * dtSec;
+      const stepY = vy * this.speed * mult * dtSec;
 
       if (stepX !== 0 && this.canOccupy(this.pos.x + stepX, this.pos.y)) {
         this.pos.x += stepX;
@@ -157,15 +179,41 @@ export class Player extends Renderable {
       this._actionHeld = false;
     }
 
+    if (input.isKeyPressed("attack")) {
+      if (!this._attackHeld) {
+        this._attackHeld = true;
+        this.triggerAttack();
+      }
+    } else {
+      this._attackHeld = false;
+    }
+
     return true;
   }
 
   draw(renderer) {
     const { tx, ty } = this.getTargetTile();
     renderer.setColor(
-      this.swingTimer > 0 ? "rgba(253, 224, 71, 0.85)" : "rgba(255, 245, 180, 0.45)"
+      this.swingTimer > 0 ? "rgba(253, 224, 71, 0.85)" : "rgba(255, 245, 180, 0.4)"
     );
     renderer.strokeRect(tx * TILE + 2, ty * TILE + 2, TILE - 4, TILE - 4);
+
+    // Efek tebasan pedang
+    if (this.slashTimer > 0) {
+      const dir = DIR_OFFSETS[this.facing] || DIR_OFFSETS.down;
+      const { cx, cy } = this.getCenter();
+      const sx = cx + dir.dx * 30 - 22;
+      const sy = cy + dir.dy * 30 - 22;
+      renderer.setColor("rgba(254, 240, 138, 0.55)");
+      renderer.fillRect(sx, sy, 44, 44);
+      renderer.setColor("#ffffff");
+      renderer.strokeRect(sx + 4, sy + 4, 36, 36);
+    }
+
+    // Kedip saat kebal (invuln) setelah terkena serang
+    if (this.invulnTimer > 0 && Math.floor(this.invulnTimer * 16) % 2 === 0) {
+      return;
+    }
 
     renderer.setColor("rgba(15, 25, 12, 0.30)");
     renderer.fillRect(this.pos.x + 12, this.pos.y + this.height - 9, this.width - 24, 7);

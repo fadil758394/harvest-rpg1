@@ -3,11 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Harvest Valley — melonJS (Tahap 5)</title>
+  <title>Harvest Valley — Action Farming Co-op RPG (melonJS)</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌾</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <meta name="theme-color" content="#3a5a40" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Harvest Valley" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
   <link rel="stylesheet" href="style.css" />
   <style>
     html, body {
@@ -48,15 +54,6 @@
       border-radius: 12px;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
     }
-    .migration-pill {
-      background: rgba(34, 197, 94, 0.2);
-      border: 1px solid rgba(134, 239, 172, 0.45);
-      color: #dcfce7;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-    }
     .melon-footer {
       flex-shrink: 0;
       display: flex;
@@ -70,14 +67,75 @@
       font-size: 12px;
       color: rgba(255, 247, 224, 0.78);
     }
-    .cook-float-hud {
+    .zone-float-hud {
       position: absolute;
       top: 10px;
       left: 12px;
       z-index: 15;
+      background: rgba(24, 16, 12, 0.85);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      color: #fef3c7;
+      padding: 5px 11px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+    .contest-float-hud {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      z-index: 15;
+      background: rgba(120, 53, 15, 0.92);
+      border: 1px solid #facc15;
+      color: #fef08a;
+      padding: 5px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .cook-float-hud {
+      position: absolute;
+      top: 44px;
+      left: 12px;
+      z-index: 15;
+    }
+    .rush-float-card {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      z-index: 14;
+      background: rgba(34, 22, 15, 0.9);
+      border: 1px solid rgba(240, 192, 90, 0.5);
+      border-radius: 10px;
+      padding: 8px 10px;
+      color: #fff7e0;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-width: 230px;
+    }
+    .rush-float-card strong {
+      color: #fde047;
+      font-size: 12px;
+    }
+    .coop-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .coop-form input {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(240, 192, 90, 0.4);
+      background: rgba(20, 13, 9, 0.7);
+      color: #fff7e0;
+      font-family: inherit;
     }
     @media (max-width: 900px) {
-      .migration-pill, .melon-hint {
+      .melon-hint, .rush-float-card {
         display: none;
       }
     }
@@ -94,6 +152,11 @@
       </div>
 
       <div class="hud-center">
+        <div class="bar-wrap" title="HP (Nyawa)">
+          <span>❤️</span>
+          <div class="bar"><div id="ui-hp-bar" class="bar-fill hp"></div></div>
+          <small id="ui-hp-text">100</small>
+        </div>
         <div class="bar-wrap" title="Stamina">
           <span>⚡</span>
           <div class="bar"><div id="ui-stamina-bar" class="bar-fill stamina"></div></div>
@@ -104,7 +167,6 @@
           <div class="bar"><div id="ui-water-bar" class="bar-fill water"></div></div>
           <small id="ui-water-text">12/12</small>
         </div>
-        <span class="migration-pill">melonJS · Tahap 5</span>
       </div>
 
       <div class="hud-right">
@@ -117,23 +179,24 @@
         <button id="btn-quest" class="icon-btn rel-btn" title="Papan Misi">
           📋<span id="quest-dot" class="dot hidden"></span>
         </button>
-        <button id="btn-save" class="icon-btn" title="Ekspor / Impor / Reset Save">💾</button>
+        <button id="btn-contest" class="icon-btn" title="Mulai Lomba 90 Detik">🏆</button>
+        <button id="btn-coop" class="icon-btn" title="Multiplayer Co-op Firebase">🌐</button>
+        <button id="btn-save" class="icon-btn" title="Ekspor / Impor / Migrasi Save">💾</button>
         <button id="btn-bgm" class="icon-btn" title="Musik Latar (BGM)">🎵</button>
         <button id="btn-mute" class="icon-btn" title="Efek Suara (SFX)">🔊</button>
         <button id="btn-quick-sleep" class="icon-btn" title="Tidur ke Hari Berikutnya">🛏️</button>
-        <a href="index.html" class="icon-btn" title="Buka Versi Lama" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">↩️</a>
+        <a href="legacy.html" class="icon-btn" title="Buka Versi Vanilla Lama" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">↩️</a>
       </div>
     </header>
 
     <main class="stage-wrap">
       <div id="melon-screen"></div>
 
-      <!-- Kotak Dialog NPC & Cerita Rute Timur -->
-      <div id="dialogue-box" class="dialogue-box hidden">
-        <div id="dlg-speaker" class="dlg-speaker">👨‍🌾 Pak Darma</div>
-        <p id="dlg-text" class="dlg-text"></p>
-        <div id="dlg-choices" class="dlg-choices"></div>
-      </div>
+      <!-- Info Zona (Gua Tambang / Desa Lembah) -->
+      <div id="zone-hud-pill" class="zone-float-hud hidden"></div>
+
+      <!-- Banner Lomba 90 Detik -->
+      <div id="contest-banner" class="contest-float-hud hidden"></div>
 
       <!-- Indikator Proses Memasak -->
       <div id="cook-hud-pill" class="cook-hud-pill cook-float-hud hidden">
@@ -141,6 +204,20 @@
         <div class="cook-hud-mini-bar">
           <div id="cook-hud-fill" class="cook-hud-mini-fill" style="width:0%"></div>
         </div>
+      </div>
+
+      <!-- Kartu Pesanan Kilat (Rush Order) -->
+      <div id="rush-card" class="rush-float-card">
+        <strong id="rush-title">⚡ Pesanan Kilat</strong>
+        <span id="rush-sub">🥕 Wortel (0/2) → 💰26G</span>
+        <button id="btn-rush-deliver" type="button" class="action-btn green" style="padding:4px 8px;font-size:11px;" disabled>📦 Kirim Pesanan</button>
+      </div>
+
+      <!-- Kotak Dialog NPC & Cerita Rute Timur -->
+      <div id="dialogue-box" class="dialogue-box hidden">
+        <div id="dlg-speaker" class="dlg-speaker">👨‍🌾 Pak Darma</div>
+        <p id="dlg-text" class="dlg-text"></p>
+        <div id="dlg-choices" class="dlg-choices"></div>
       </div>
 
       <!-- Mini-game Memancing Kolam -->
@@ -210,7 +287,7 @@
             <h3>🍳 Dapur Masak Kebun</h3>
             <button id="btn-close-cook" class="icon-btn">✕</button>
           </div>
-          <p class="modal-sub">Olah hasil panen, telur, ikan &amp; susu menjadi makanan penambah Stamina dan Buff lari cepat!</p>
+          <p class="modal-sub">Olah hasil panen, telur, ikan &amp; susu menjadi makanan penambah Stamina, HP, dan Buff!</p>
           <div id="cook-body" class="modal-body"></div>
         </div>
       </div>
@@ -227,6 +304,25 @@
         </div>
       </div>
 
+      <!-- Modal Co-op Firebase -->
+      <div id="coop-modal" class="modal hidden">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h3>🌐 Multiplayer Co-op (Firebase)</h3>
+            <button id="btn-close-coop" class="icon-btn">✕</button>
+          </div>
+          <p id="coop-status" class="modal-sub">Status: Offline (Solo)</p>
+          <div class="coop-form">
+            <input id="coop-name-input" type="text" placeholder="Nama Petani (misal: Fadil)" maxlength="16" />
+            <input id="coop-room-input" type="text" placeholder="Kode Room (misal: LEMBAH1)" maxlength="12" />
+            <div class="save-actions">
+              <button id="btn-coop-join" class="action-btn green">🌐 Gabung Room</button>
+              <button id="btn-coop-leave" class="action-btn secondary">Keluar Room</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Modal Kelola Save -->
       <div id="save-modal" class="modal hidden">
         <div class="modal-card">
@@ -234,12 +330,13 @@
             <h3>💾 Kelola Save Data (melonJS)</h3>
             <button id="btn-close-save" class="icon-btn">✕</button>
           </div>
-          <p class="modal-sub">Salin teks JSON untuk backup, atau tempel JSON save lalu klik Muat.</p>
-          <textarea id="save-textarea" rows="6" spellcheck="false"></textarea>
+          <p class="modal-sub">Salin JSON untuk backup, muat JSON, atau impor progress dari versi lama.</p>
+          <textarea id="save-textarea" rows="5" spellcheck="false"></textarea>
           <div class="save-actions">
-            <button id="btn-export-copy" class="action-btn">📋 Salin Save</button>
-            <button id="btn-import-load" class="action-btn secondary">📥 Muat Save</button>
-            <button id="btn-reset-save-modal" class="action-btn danger">↺ Reset Baru</button>
+            <button id="btn-export-copy" class="action-btn">📋 Salin</button>
+            <button id="btn-import-load" class="action-btn secondary">📥 Muat</button>
+            <button id="btn-import-legacy" class="action-btn green">✨ Impor Save Lama</button>
+            <button id="btn-reset-save-modal" class="action-btn danger">↺ Reset</button>
           </div>
         </div>
       </div>
@@ -247,7 +344,7 @@
 
     <footer class="melon-footer">
       <div id="hotbar" class="hotbar" aria-label="Hotbar Alat dan Bibit"></div>
-      <div class="melon-hint">WASD/Panah: Gerak · Space/E/Klik: Aksi · 1-0: Slot · I: Inventory · Esc: Tutup</div>
+      <div class="melon-hint">WASD/Panah: Gerak · Space/E/Klik: Aksi · F: Tebas · 1-0: Slot · I: Inventory · Esc: Tutup</div>
     </footer>
 
     <!-- Kontrol Sentuh (Mobile / Layar Kecil) -->
@@ -267,12 +364,15 @@
           <button id="btn-touch-eat" class="touch-mini" title="Makan Cepat">🍽️</button>
         </div>
         <div class="touch-main-row">
+          <button id="btn-touch-attack" class="touch-action touch-attack" title="Tebas">⚔️</button>
           <button id="btn-touch-action" class="touch-action">AKSI</button>
         </div>
       </div>
     </div>
   </div>
 
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

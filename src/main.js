@@ -1,9 +1,13 @@
 import { Application, audio, input, loader, state, video } from "melonjs";
 import { VIEWPORT_WIDTH, VIEWPORT_HEIGHT } from "./config/world.js";
 import { ALL_ASSETS } from "./config/assets.js";
+import { SCENE_FARM, SCENE_MINE, SCENE_VILLAGE, sceneContext } from "./config/scenes.js";
 import { FarmStage } from "./scenes/FarmStage.js";
+import { MineStage } from "./scenes/MineStage.js";
+import { VillageStage } from "./scenes/VillageStage.js";
 import { initFishingUI } from "./systems/fishing.js";
 import { quickEatFirstFood } from "./systems/cooking.js";
+import { initContestUI } from "./systems/contest.js";
 import { initHUD, showToast } from "./ui/hud.js";
 import { initModals, openModal } from "./ui/modals.js";
 import { initTouchControls } from "./ui/touchControls.js";
@@ -21,6 +25,7 @@ async function bootstrap() {
   await app.init();
   audio.init("mp3");
 
+  // Binding keyboard gerak, aksi & tebas pedang
   input.bindKey(input.KEY.LEFT, "left");
   input.bindKey(input.KEY.A, "left");
   input.bindKey(input.KEY.RIGHT, "right");
@@ -31,6 +36,7 @@ async function bootstrap() {
   input.bindKey(input.KEY.S, "down");
   input.bindKey(input.KEY.SPACE, "action");
   input.bindKey(input.KEY.E, "action");
+  input.bindKey(input.KEY.F, "attack");
 
   window.addEventListener("keydown", (e) => {
     const tag = e.target?.tagName;
@@ -42,23 +48,39 @@ async function bootstrap() {
 
   await loader.preload(ALL_ASSETS);
 
-  const farmStage = new FarmStage();
-  state.set(state.PLAY, farmStage);
-  state.change(state.PLAY);
+  const stages = {
+    farm: new FarmStage(),
+    mine: new MineStage(),
+    village: new VillageStage(),
+  };
+
+  state.set(SCENE_FARM, stages.farm);
+  state.set(SCENE_MINE, stages.mine);
+  state.set(SCENE_VILLAGE, stages.village);
+  state.change(SCENE_FARM);
+
+  const getActiveStage = () => stages[sceneContext.current] || stages.farm;
 
   initModals();
   initFishingUI();
+  initContestUI();
   initTouchControls({
-    onAction: () => farmStage.triggerPrimaryAction(),
+    onAction: () => getActiveStage().triggerPrimaryAction?.(),
+    onAttack: () => getActiveStage().triggerAttackAction?.(),
     onInventory: () => openModal("inventory"),
     onQuickEat: () => quickEatFirstFood(),
   });
   initHUD({
-    onSleepClick: () => farmStage.triggerSleepNow(),
+    onSleepClick: () => stages.farm.triggerSleepNow(),
     onOpenModal: (type, subTab) => openModal(type, subTab),
   });
 
-  showToast("Tahap 5 siap! Temui 👨‍🌾 Pak Darma di depan Kios, 🎒 Raka di jalur timur, atau buka 📖 Jurnal Cerita!");
+  // Daftarkan Service Worker PWA
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+
+  showToast("🌾 Harvest Valley (melonJS Edition) siap! Jelajahi Kebun, Gua Tambang ⛏️ & Desa Lembah 🏘️!");
 }
 
 void bootstrap().catch((err) => {

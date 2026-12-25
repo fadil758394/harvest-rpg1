@@ -8,7 +8,7 @@ import { audio } from "melonjs";
 let ctx = null;
 let sfxMuted = false;
 let bgmEnabled = false;
-let bgmPlaying = false;
+let currentBgmTrack = null;
 
 function ensureCtx() {
   if (!ctx) {
@@ -38,6 +38,24 @@ function tone(freq, dur = 0.08, type = "triangle", vol = 0.07, slideTo = null) {
   osc.stop(now + dur);
 }
 
+function playTrack(trackName) {
+  if (!bgmEnabled) return;
+  if (currentBgmTrack === trackName) return;
+  if (currentBgmTrack) {
+    try {
+      audio.stop(currentBgmTrack);
+    } catch {
+      // abaikan
+    }
+  }
+  try {
+    audio.play(trackName, true, null, 0.35);
+    currentBgmTrack = trackName;
+  } catch {
+    currentBgmTrack = null;
+  }
+}
+
 export const AudioFX = {
   isMuted: () => sfxMuted,
   toggleMute: () => {
@@ -45,22 +63,21 @@ export const AudioFX = {
     return sfxMuted;
   },
   isBgmEnabled: () => bgmEnabled,
-  toggleBgm: () => {
+  playBgmForZone: (zone) => {
+    const track = zone === "mine" ? "bgm_dungeon" : "bgm_farm";
+    if (bgmEnabled) playTrack(track);
+  },
+  toggleBgm: (zone = "farm") => {
     bgmEnabled = !bgmEnabled;
     if (bgmEnabled) {
+      playTrack(zone === "mine" ? "bgm_dungeon" : "bgm_farm");
+    } else if (currentBgmTrack) {
       try {
-        audio.play("bgm_farm", true, null, 0.35);
-        bgmPlaying = true;
+        audio.stop(currentBgmTrack);
       } catch {
-        bgmPlaying = false;
+        // abaikan
       }
-    } else if (bgmPlaying) {
-      try {
-        audio.stop("bgm_farm");
-      } catch {
-        // abaikan jika belum diputar
-      }
-      bgmPlaying = false;
+      currentBgmTrack = null;
     }
     return bgmEnabled;
   },
@@ -87,6 +104,16 @@ export const AudioFX = {
     [440, 554, 659, 880].forEach((f, i) =>
       setTimeout(() => tone(f, 0.1, "triangle", 0.07), i * 65)
     );
+  },
+  slash: () => tone(420, 0.06, "sawtooth", 0.05, 170),
+  hit: () => {
+    tone(260, 0.07, "square", 0.06, 120);
+    setTimeout(() => tone(520, 0.05, "triangle", 0.05), 35);
+  },
+  hurt: () => tone(145, 0.14, "sawtooth", 0.07, 78),
+  boom: () => {
+    tone(110, 0.22, "sawtooth", 0.08, 42);
+    setTimeout(() => tone(220, 0.12, "square", 0.05, 70), 60);
   },
   error: () => tone(160, 0.12, "sawtooth", 0.05, 110),
   cluck: () => {

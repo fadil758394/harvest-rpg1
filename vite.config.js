@@ -16,13 +16,20 @@ function copyStaticAssetsPlugin() {
         fs.cpSync(srcAssets, dstAssets, { recursive: true, force: false });
       }
 
-      // Salin juga versi lama agar link "↩️ Versi Lama" di melon.html tetap jalan
-      for (const file of ["index.html", "game.js", "style.css", "manifest.json", "sw.js"]) {
+      // Salin juga versi lama (legacy.html + game.js) & file PWA
+      for (const file of ["legacy.html", "game.js", "style.css", "manifest.json", "sw.js"]) {
         const src = path.resolve(rootDir, file);
         const dst = path.resolve(distDir, file);
         if (fs.existsSync(src)) {
           fs.copyFileSync(src, dst);
         }
+      }
+
+      // Salin dist/index.html ke dist/melon.html agar bookmark lama tetap langsung jalan
+      const builtIndex = path.resolve(distDir, "index.html");
+      const builtMelon = path.resolve(distDir, "melon.html");
+      if (fs.existsSync(builtIndex)) {
+        fs.copyFileSync(builtIndex, builtMelon);
       }
     },
   };
@@ -38,7 +45,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        melon: "melon.html",
+        main: "index.html",
       },
     },
   },
