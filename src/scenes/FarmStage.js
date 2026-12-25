@@ -17,10 +17,8 @@ import { AtmosphereOverlay } from "../renderables/AtmosphereOverlay.js";
 import { Player } from "../entities/Player.js";
 import { advanceClock, interactTile, startSleep } from "../systems/farming.js";
 import { showSleepOverlay, showToast } from "../ui/hud.js";
+import { openModal } from "../ui/modals.js";
 
-/**
- * Penggerak jam game di dalam loop update melonJS.
- */
 class ClockTicker extends Renderable {
   constructor(callbacks) {
     super(0, 0, 1, 1);
@@ -33,20 +31,19 @@ class ClockTicker extends Renderable {
     return true;
   }
 
-  draw() {
-    // Tidak menggambar apa pun
-  }
+  draw() {}
 }
 
 /**
- * Scene Kebun (Farm) versi melonJS — Tahap 2:
- * Terrain, petak lahan & tanaman, bangunan, Player + interaksi bertani,
- * jam game, siklus tidur, dan atmosfer hujan/malam.
+ * Scene Kebun (Farm) versi melonJS — Tahap 3:
+ * Terrain, petak lahan & tanaman, bangunan, Player + interaksi lengkap
+ * (Kios, Papan Misi, Kandang Ayam, Shipping Bin, Kolam, Rumah), dan atmosfer.
  */
 export class FarmStage extends Stage {
   onResetEvent() {
     this.callbacks = {
       showToast,
+      openModal,
       onSleepOverlay: showSleepOverlay,
       onResetPlayer: () => {
         if (this.player) {
@@ -62,7 +59,6 @@ export class FarmStage extends Stage {
     this.plots = new FarmPlots();
     game.world.addChild(this.plots, 2);
 
-    // Bangunan & prop kebun
     this.addBuilding(HOUSE, "house", {
       drawOffsetY: -16,
       drawHeight: (HOUSE.y2 - HOUSE.y1 + 1) * TILE + 16,
@@ -89,25 +85,20 @@ export class FarmStage extends Stage {
       4
     );
 
-    // Player di depan pintu rumah
-    this.player = new Player(2 * TILE, 4 * TILE, (tx, ty) => {
-      interactTile(tx, ty, this.callbacks);
+    this.player = new Player(2 * TILE, 4 * TILE, (tx, ty, facing) => {
+      interactTile(tx, ty, { ...this.callbacks, facing });
     });
     game.world.addChild(this.player, 10);
 
-    // Efek cuaca hujan & malam
     this.atmosphere = new AtmosphereOverlay();
     game.world.addChild(this.atmosphere, 20);
 
-    // Jam game
     this.clock = new ClockTicker(this.callbacks);
     game.world.addChild(this.clock, 0);
 
-    // Kamera mengikuti player dalam batas peta
     game.viewport.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
     game.viewport.follow(this.player, game.viewport.AXIS.BOTH, 0.14);
 
-    // Klik langsung pada canvas untuk interaksi petak di dekat player
     this._onCanvasClick = (e) => {
       const canvas = game.renderer?.canvas;
       if (!canvas || !this.player) return;
@@ -141,6 +132,12 @@ export class FarmStage extends Stage {
     const w = (rect.x2 - rect.x1 + 1) * TILE;
     const h = (rect.y2 - rect.y1 + 1) * TILE;
     game.world.addChild(new WorldProp(x, y, w, h, spriteKey, options), 4);
+  }
+
+  triggerPrimaryAction() {
+    if (!this.player) return;
+    const { tx, ty } = this.player.getTargetTile();
+    this.player.triggerActionOn(tx, ty);
   }
 
   triggerSleepNow() {

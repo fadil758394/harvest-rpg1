@@ -5,6 +5,7 @@ import {
   ITEMS,
   MAX_HP,
   MAX_STAMINA,
+  QUEST_POOL,
   SEASONS,
   WATER_CAPS,
   BASKET_CAPS,
@@ -22,6 +23,11 @@ export function createFarmData() {
     }
   }
   return farm;
+}
+
+export function makeQuestFromIndex(idx, uid) {
+  const q = QUEST_POOL[idx % QUEST_POOL.length];
+  return { ...q, uid, progress: 0 };
 }
 
 export function defaultState() {
@@ -51,6 +57,14 @@ export function defaultState() {
       koi: 0,
     },
     upgrades: { hoe: 1, water: 1, basket: 1, farm: 0, sword: 1 },
+    coop: { chickens: 0, feed: 2, fedCount: 0, eggs: 0 },
+    npc: { points: 0, talkedToday: false, giftedToday: false },
+    quests: [
+      makeQuestFromIndex(0, 1),
+      makeQuestFromIndex(1, 2),
+      makeQuestFromIndex(2, 3),
+    ],
+    nextQuestIdx: 3,
     farm: createFarmData(),
   };
 }
@@ -64,6 +78,10 @@ export function normalizeState(raw) {
     seeds: { ...base.seeds, ...(raw.seeds || {}) },
     basket: { ...base.basket, ...(raw.basket || {}) },
     upgrades: { ...base.upgrades, ...(raw.upgrades || {}) },
+    coop: { ...base.coop, ...(raw.coop || {}) },
+    npc: { ...base.npc, ...(raw.npc || {}) },
+    quests: Array.isArray(raw.quests) && raw.quests.length ? raw.quests : base.quests,
+    nextQuestIdx: typeof raw.nextQuestIdx === "number" ? raw.nextQuestIdx : base.nextQuestIdx,
     farm: { ...base.farm, ...(raw.farm || {}) },
     hp: typeof raw.hp === "number" ? Math.max(0, Math.min(MAX_HP, raw.hp)) : MAX_HP,
     stamina:
@@ -78,6 +96,7 @@ class GameStore {
     this.state = this.load();
     this.activeToolIndex = 0;
     this.isSleeping = false;
+    this.activeModal = null; // "shop" | "quest" | "save" | null
     this.listeners = new Set();
   }
 
@@ -99,10 +118,18 @@ class GameStore {
     }
   }
 
+  importRawJson(jsonStr) {
+    const parsed = JSON.parse(jsonStr);
+    this.state = normalizeState(parsed);
+    this.save();
+    this.notify();
+  }
+
   reset() {
     this.state = defaultState();
     this.activeToolIndex = 0;
     this.isSleeping = false;
+    this.activeModal = null;
     this.save();
     this.notify();
   }
@@ -154,11 +181,48 @@ export function isPlotUnlocked(tx, ty, st = store.state) {
   return false;
 }
 
+export function getNpcHearts(st = store.state) {
+  return Math.min(5, Math.floor((st.npc?.points || 0) / 20));
+}
+
+export function getShopDiscount(st = store.state) {
+  const hearts = getNpcHearts(st);
+  if (hearts >= 5) return 0.2;
+  if (hearts >= 3) return 0.12;
+  if (hearts >= 1) return 0.05;
+  return 0;
+}
+
+export function discountedPrice(basePrice, st = store.state) {
+  return Math.max(1, Math.round(basePrice * (1 - getShopDiscount(st))));
+}
+
 export function getItemSellPrice(itemId, st = store.state) {
   const item = ITEMS[itemId];
   if (!item) return 0;
-  const { isFestival } = getSeasonInfo(st);
-  return isFestival ? Math.round(item.sell * 1.5) : item.sell;
+  const { season, isFestival } = getSeasonInfo(st);
+  let price = item.sell;
+  if (item.season && item.season === season.id) {
+    price = Math.round(price * 1.3);
+  }
+  if (isFestival) {
+    price = Math.round(price * 1.5);
+  }
+  return price;
+}
+
+export function updateQuests(type, amount = 1, cropId = null) {
+  const st = store.state;
+  if (!Array.isArray(st.quests)) return;
+  for (const q of st.quests) {
+    if (q.type !== type) continue;
+    if (type === "harvest_crop" && q.crop !== cropId) continue;
+    q.progress = Math.min(q.target, (q.progress || 0) + amount);
+  }
+}
+
+export function hasClaimableQuest(st = store.state) {
+  return Array.isArray(st.quests) && st.quests.some((q) => q.progress >= q.target);
 }
 
 export function formatTime(mins) {

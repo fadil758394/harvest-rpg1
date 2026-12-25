@@ -6,6 +6,8 @@ import {
   isSolidFarmTile,
 } from "../config/world.js";
 import { store } from "../state/gameState.js";
+import { AudioFX } from "../systems/audio.js";
+import { touchInput } from "../ui/touchControls.js";
 
 const DIR_OFFSETS = {
   down: { dx: 0, dy: 1 },
@@ -15,8 +17,8 @@ const DIR_OFFSETS = {
 };
 
 /**
- * Karakter pemain dengan gerak 4 arah, animasi langkah & ayunan alat,
- * collision berbasis tile, dan aksi pada petak target (Space / E).
+ * Karakter pemain dengan gerak keyboard + analog sentuh HP,
+ * collision berbasis tile, suara langkah, dan aksi pada petak target.
  */
 export class Player extends Renderable {
   constructor(x, y, onAction = null) {
@@ -24,9 +26,10 @@ export class Player extends Renderable {
     this.anchorPoint.set(0, 0);
     this.alwaysUpdate = true;
 
-    this.speed = 185; // px/detik
+    this.speed = 185;
     this.facing = "down";
     this.walkTimer = 0;
+    this.stepSfxTimer = 0;
     this.swingTimer = 0;
     this.moving = false;
     this.onAction = onAction;
@@ -50,7 +53,7 @@ export class Player extends Renderable {
   triggerActionOn(tx, ty) {
     this.swingTimer = 0.16;
     if (this.onAction) {
-      this.onAction(tx, ty);
+      this.onAction(tx, ty, this.facing);
     }
   }
 
@@ -89,7 +92,7 @@ export class Player extends Renderable {
       this.swingTimer = Math.max(0, this.swingTimer - dtSec);
     }
 
-    if (store.isSleeping) {
+    if (store.isSleeping || store.activeModal) {
       this.moving = false;
       return true;
     }
@@ -102,13 +105,18 @@ export class Player extends Renderable {
     if (input.isKeyPressed("up")) vy -= 1;
     if (input.isKeyPressed("down")) vy += 1;
 
-    this.moving = vx !== 0 || vy !== 0;
+    if (vx === 0 && vy === 0 && touchInput.active) {
+      vx = touchInput.x;
+      vy = touchInput.y;
+    }
+
+    const mag = Math.hypot(vx, vy);
+    this.moving = mag > 0.08;
 
     if (this.moving) {
-      if (vx !== 0 && vy !== 0) {
-        const inv = 1 / Math.SQRT2;
-        vx *= inv;
-        vy *= inv;
+      if (mag > 1) {
+        vx /= mag;
+        vy /= mag;
       }
 
       if (Math.abs(vx) > Math.abs(vy)) {
@@ -128,13 +136,17 @@ export class Player extends Renderable {
       }
 
       this.walkTimer += dtSec * 10;
+      this.stepSfxTimer -= dtSec;
+      if (this.stepSfxTimer <= 0) {
+        AudioFX.footstep();
+        this.stepSfxTimer = 0.28;
+      }
     } else {
       this.walkTimer = 0;
+      this.stepSfxTimer = 0.08;
     }
 
-    // Aksi bertani / interaksi (Space atau E)
     if (input.isKeyPressed("action")) {
-      // Gunakan edge-trigger via _actionHeld agar tidak spam tiap frame
       if (!this._actionHeld) {
         this._actionHeld = true;
         const { tx, ty } = this.getTargetTile();
@@ -148,18 +160,15 @@ export class Player extends Renderable {
   }
 
   draw(renderer) {
-    // 1. Sorotan petak target di depan player
     const { tx, ty } = this.getTargetTile();
     renderer.setColor(
       this.swingTimer > 0 ? "rgba(253, 224, 71, 0.85)" : "rgba(255, 245, 180, 0.45)"
     );
     renderer.strokeRect(tx * TILE + 2, ty * TILE + 2, TILE - 4, TILE - 4);
 
-    // 2. Bayangan kaki
     renderer.setColor("rgba(15, 25, 12, 0.30)");
     renderer.fillRect(this.pos.x + 12, this.pos.y + this.height - 9, this.width - 24, 7);
 
-    // 3. Sprite sesuai arah hadap + bobbing ringan saat berjalan / aksi
     const spriteKey =
       this.facing === "up"
         ? "player_up"

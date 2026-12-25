@@ -6,7 +6,9 @@ import {
   getBasketTotal,
   getSeasonInfo,
   getWaterMax,
+  hasClaimableQuest,
 } from "../state/gameState.js";
+import { AudioFX } from "../systems/audio.js";
 
 const TOOL_SPRITE_PATHS = {
   hoe: "assets/items/hoe.png",
@@ -67,6 +69,7 @@ export function renderHUD() {
   const elWaterText = document.getElementById("ui-water-text");
   const elGold = document.getElementById("ui-gold");
   const elBasket = document.getElementById("ui-basket");
+  const questDot = document.getElementById("quest-dot");
 
   if (elSeason) elSeason.textContent = `${season.icon} ${season.name}`;
   if (elDay) elDay.textContent = String(dayInSeason);
@@ -84,6 +87,7 @@ export function renderHUD() {
 
   if (elGold) elGold.textContent = String(st.gold);
   if (elBasket) elBasket.textContent = `${getBasketTotal(st)}/${getBasketMax(st)}`;
+  if (questDot) questDot.classList.toggle("hidden", !hasClaimableQuest(st));
 }
 
 export function renderHotbar() {
@@ -125,7 +129,7 @@ export function renderHotbar() {
   });
 }
 
-export function initHUD({ onSleepClick, onResetClick } = {}) {
+export function initHUD({ onSleepClick, onOpenModal } = {}) {
   const sync = () => {
     renderHUD();
     renderHotbar();
@@ -134,11 +138,11 @@ export function initHUD({ onSleepClick, onResetClick } = {}) {
   store.subscribe(sync);
   sync();
 
-  // Shortcut tombol 1-9 dan 0 untuk ganti slot hotbar
   window.addEventListener("keydown", (e) => {
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) {
       return;
     }
+    if (store.activeModal) return;
     if (e.key >= "1" && e.key <= "9") {
       const idx = Number(e.key) - 1;
       if (idx < HOTBAR_ITEMS.length) store.setActiveTool(idx);
@@ -147,13 +151,37 @@ export function initHUD({ onSleepClick, onResetClick } = {}) {
     }
   });
 
-  const btnSleep = document.getElementById("btn-quick-sleep");
-  if (btnSleep && onSleepClick) {
-    btnSleep.addEventListener("click", onSleepClick);
+  document.getElementById("btn-shop")?.addEventListener("click", () => {
+    onOpenModal?.("shop");
+  });
+
+  document.getElementById("btn-quest")?.addEventListener("click", () => {
+    onOpenModal?.("quest");
+  });
+
+  document.getElementById("btn-save")?.addEventListener("click", () => {
+    onOpenModal?.("save");
+  });
+
+  document.getElementById("btn-quick-sleep")?.addEventListener("click", () => {
+    onSleepClick?.();
+  });
+
+  const btnBgm = document.getElementById("btn-bgm");
+  if (btnBgm) {
+    btnBgm.addEventListener("click", () => {
+      const on = AudioFX.toggleBgm();
+      btnBgm.textContent = on ? "🎶" : "🎵";
+      showToast(on ? "🎶 Musik latar menyala" : "🎵 Musik latar dimatikan");
+    });
   }
 
-  const btnReset = document.getElementById("btn-reset-save");
-  if (btnReset && onResetClick) {
-    btnReset.addEventListener("click", onResetClick);
+  const btnMute = document.getElementById("btn-mute");
+  if (btnMute) {
+    btnMute.addEventListener("click", () => {
+      const muted = AudioFX.toggleMute();
+      btnMute.textContent = muted ? "🔇" : "🔊";
+      showToast(muted ? "🔇 Efek suara dimatikan" : "🔊 Efek suara aktif");
+    });
   }
 }

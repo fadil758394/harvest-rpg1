@@ -116,8 +116,49 @@ export const HOTBAR_ITEMS = [
   { id: "sword", label: "Pedang", icon: "⚔️" },
 ];
 
+export const QUEST_POOL = [
+  { type: "harvest_any", title: "Petani Rajin", desc: "Panen 5 tanaman apa saja", target: 5, rewardGold: 14, rewardPts: 8 },
+  { type: "sell_gold", title: "Hasil Pasar", desc: "Dapatkan 65G dari Shipping Bin", target: 65, rewardGold: 19, rewardPts: 10 },
+  { type: "collect_egg", title: "Peternak Pemula", desc: "Ambil 3 Telur dari Kandang Ayam", target: 3, rewardGold: 21, rewardPts: 10 },
+  { type: "harvest_crop", crop: "turnip", title: "Panen Wortel", desc: "Panen 4 Wortel segar", target: 4, rewardGold: 16, rewardPts: 8 },
+  { type: "harvest_crop", crop: "strawberry", title: "Manisnya Stroberi", desc: "Panen 3 Stroberi", target: 3, rewardGold: 24, rewardPts: 12 },
+  { type: "harvest_crop", crop: "corn", title: "Ladang Jagung", desc: "Panen 4 Jagung", target: 4, rewardGold: 26, rewardPts: 12 },
+  { type: "harvest_crop", crop: "pumpkin", title: "Raja Labu", desc: "Panen 2 Labu Emas", target: 2, rewardGold: 41, rewardPts: 15 },
+  { type: "gift_npc", title: "Tetangga Baik", desc: "Beri 2 hadiah untuk Pak Tani", target: 2, rewardGold: 20, rewardPts: 15 },
+  { type: "sell_gold", title: "Juragan Desa", desc: "Dapatkan 200G dari Shipping Bin", target: 200, rewardGold: 45, rewardPts: 15 },
+];
+
 export function inRect(tx, ty, rect) {
   return tx >= rect.x1 && tx <= rect.x2 && ty >= rect.y1 && ty <= rect.y2;
+}
+
+/**
+ * Area kerja alat berdasarkan level upgrade (Lv.1: 1x1, Lv.2: 1x3 ke depan, Lv.3: 3x3).
+ */
+export function getToolArea(tx, ty, level = 1, facing = "down") {
+  if (level <= 1) return [{ x: tx, y: ty }];
+  if (level === 2) {
+    const dir =
+      facing === "up"
+        ? { dx: 0, dy: -1 }
+        : facing === "left"
+          ? { dx: -1, dy: 0 }
+          : facing === "right"
+            ? { dx: 1, dy: 0 }
+            : { dx: 0, dy: 1 };
+    return [
+      { x: tx, y: ty },
+      { x: tx + dir.dx, y: ty + dir.dy },
+      { x: tx + dir.dx * 2, y: ty + dir.dy * 2 },
+    ];
+  }
+  const tiles = [];
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      tiles.push({ x: tx + dx, y: ty + dy });
+    }
+  }
+  return tiles;
 }
 
 /**

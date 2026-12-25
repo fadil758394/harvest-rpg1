@@ -5,16 +5,16 @@ import {
   TILE,
   WORLD_WIDTH,
   WORLD_HEIGHT,
-  FARM_BASE,
+  FARM_MAX,
   POND,
 } from "../config/world.js";
-import { getSeasonInfo } from "../state/gameState.js";
+import { getSeasonInfo, isPlotUnlocked, store } from "../state/gameState.js";
 
 /**
  * Layer terrain untuk area Kebun (Farm):
  * - Rumput kotak-kotak musiman + bunga liar
  * - Jalan setapak berbatu
- * - Lahan kebun (FARM_BASE)
+ * - Lahan kebun (FARM_BASE / FARM_MAX sesuai upgrade)
  * - Kolam air dengan riak animasi
  * - Pohon pembatas di tepi peta (menyisakan jalur timur y=4..5)
  */
@@ -33,6 +33,7 @@ export class FarmTerrain extends Renderable {
 
   draw(renderer) {
     const { season } = getSeasonInfo();
+    const st = store.state;
     const t = this.elapsed;
 
     // 1. Rumput kotak-kotak musiman
@@ -68,22 +69,23 @@ export class FarmTerrain extends Renderable {
     // Jalur timur menuju Desa Lembah
     this.drawCobblePath(renderer, 15.5 * TILE, 4 * TILE + 8, (COLS - 15.5) * TILE, 64);
 
-    // 3. Area lahan kebun dasar (FARM_BASE)
-    const fx = FARM_BASE.x1 * TILE;
-    const fy = FARM_BASE.y1 * TILE;
-    const fw = (FARM_BASE.x2 - FARM_BASE.x1 + 1) * TILE;
-    const fh = (FARM_BASE.y2 - FARM_BASE.y1 + 1) * TILE;
-    renderer.setColor("#7c5938");
-    renderer.fillRect(fx - 4, fy - 4, fw + 8, fh + 8);
-
-    for (let ty = FARM_BASE.y1; ty <= FARM_BASE.y2; ty++) {
-      for (let tx = FARM_BASE.x1; tx <= FARM_BASE.x2; tx++) {
+    // 3. Area lahan kebun (terbuka sesuai upgrade farm)
+    for (let ty = FARM_MAX.y1; ty <= FARM_MAX.y2; ty++) {
+      for (let tx = FARM_MAX.x1; tx <= FARM_MAX.x2; tx++) {
         const px = tx * TILE;
         const py = ty * TILE;
-        renderer.setColor((tx + ty) % 2 === 0 ? "#9c7248" : "#936a42");
-        renderer.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
-        renderer.setColor("rgba(62, 41, 22, 0.25)");
-        renderer.strokeRect(px + 2, py + 2, TILE - 4, TILE - 4);
+        if (isPlotUnlocked(tx, ty, st)) {
+          renderer.setColor("#7c5938");
+          renderer.fillRect(px, py, TILE, TILE);
+          renderer.setColor((tx + ty) % 2 === 0 ? "#9c7248" : "#936a42");
+          renderer.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
+          renderer.setColor("rgba(62, 41, 22, 0.25)");
+          renderer.strokeRect(px + 2, py + 2, TILE - 4, TILE - 4);
+        } else {
+          // Penanda halus lahan terkunci yang bisa diperluas di Kios
+          renderer.setColor("rgba(62, 41, 22, 0.14)");
+          renderer.strokeRect(px + 4, py + 4, TILE - 8, TILE - 8);
+        }
       }
     }
 
