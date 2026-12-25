@@ -69,27 +69,27 @@
   ];
 
   const CROPS = {
-    turnip: { id: "turnip", name: "Wortel", icon: "🥕", cost: 20, sell: 32, days: 2, regrow: false, season: "spring", color: "#f97316" },
-    strawberry: { id: "strawberry", name: "Stroberi", icon: "🍓", cost: 95, sell: 68, days: 5, regrow: true, season: "spring", color: "#ef4444" },
-    corn: { id: "corn", name: "Jagung", icon: "🌽", cost: 65, sell: 65, days: 4, regrow: true, season: "summer", color: "#facc15" },
-    melon: { id: "melon", name: "Melon", icon: "🍈", cost: 125, sell: 210, days: 5, regrow: false, season: "summer", color: "#86efac" },
-    yam: { id: "yam", name: "Ubi Ungu", icon: "🍠", cost: 65, sell: 105, days: 3, regrow: false, season: "autumn", color: "#c084fc" },
-    pumpkin: { id: "pumpkin", name: "Labu Emas", icon: "🎃", cost: 155, sell: 265, days: 6, regrow: false, season: "autumn", color: "#fb923c" },
+    turnip: { id: "turnip", name: "Wortel", icon: "🥕", cost: 5, sell: 8, days: 2, regrow: false, season: "spring", color: "#f97316" },
+    strawberry: { id: "strawberry", name: "Stroberi", icon: "🍓", cost: 24, sell: 17, days: 5, regrow: true, season: "spring", color: "#ef4444" },
+    corn: { id: "corn", name: "Jagung", icon: "🌽", cost: 16, sell: 16, days: 4, regrow: true, season: "summer", color: "#facc15" },
+    melon: { id: "melon", name: "Melon", icon: "🍈", cost: 31, sell: 53, days: 5, regrow: false, season: "summer", color: "#86efac" },
+    yam: { id: "yam", name: "Ubi Ungu", icon: "🍠", cost: 16, sell: 26, days: 3, regrow: false, season: "autumn", color: "#c084fc" },
+    pumpkin: { id: "pumpkin", name: "Labu Emas", icon: "🎃", cost: 39, sell: 66, days: 6, regrow: false, season: "autumn", color: "#fb923c" },
   };
 
   const FISH_POOL = {
-    carp: { id: "carp", name: "Ikan Mas", icon: "🐟", sell: 34, season: null, color: "#60a5fa", rarity: "Biasa", speed: 1.05, zone: 0.28 },
-    catfish: { id: "catfish", name: "Ikan Lele", icon: "🐠", sell: 56, season: null, color: "#34d399", rarity: "Unik", speed: 1.35, zone: 0.22 },
-    bass: { id: "bass", name: "Ikan Nila", icon: "🐡", sell: 88, season: null, color: "#f59e0b", rarity: "Langka", speed: 1.65, zone: 0.18 },
-    koi: { id: "koi", name: "Koi Emas", icon: "🎏", sell: 185, season: null, color: "#fb7185", rarity: "Legendaris", speed: 1.95, zone: 0.14 },
+    carp: { id: "carp", name: "Ikan Mas", icon: "🐟", sell: 9, season: null, color: "#60a5fa", rarity: "Biasa", speed: 1.05, zone: 0.28 },
+    catfish: { id: "catfish", name: "Ikan Lele", icon: "🐠", sell: 14, season: null, color: "#34d399", rarity: "Unik", speed: 1.35, zone: 0.22 },
+    bass: { id: "bass", name: "Ikan Nila", icon: "🐡", sell: 22, season: null, color: "#f59e0b", rarity: "Langka", speed: 1.65, zone: 0.18 },
+    koi: { id: "koi", name: "Koi Emas", icon: "🎏", sell: 46, season: null, color: "#fb7185", rarity: "Legendaris", speed: 1.95, zone: 0.14 },
   };
 
   const ITEMS = {
     ...CROPS,
-    egg: { id: "egg", name: "Telur Segar", icon: "🥚", sell: 40, season: null, color: "#fef3c7" },
-    milk: { id: "milk", name: "Susu Segar", icon: "🥛", sell: 85, season: null, color: "#f8fafc" },
-    cheese: { id: "cheese", name: "Keju Artisan", icon: "🧀", sell: 195, season: null, color: "#facc15" },
-    jam: { id: "jam", name: "Selai Buah Premium", icon: "🫙", sell: 210, season: null, color: "#fb7185" },
+    egg: { id: "egg", name: "Telur Segar", icon: "🥚", sell: 10, season: null, color: "#fef3c7" },
+    milk: { id: "milk", name: "Susu Segar", icon: "🥛", sell: 21, season: null, color: "#f8fafc" },
+    cheese: { id: "cheese", name: "Keju Artisan", icon: "🧀", sell: 49, season: null, color: "#facc15" },
+    jam: { id: "jam", name: "Selai Buah Premium", icon: "🫙", sell: 53, season: null, color: "#fb7185" },
     ...FISH_POOL,
   };
 
@@ -155,22 +155,22 @@
   const WATER_CAPS = [12, 24, 40];
   const BASKET_CAPS = [12, 25, 50];
   const CHICKEN_PRICE = 380;
-  const FEED_PRICE = 18;
+  const FEED_PRICE = 5;
   const MAX_CHICKENS = 4;
 
   const QUEST_POOL = [
-    { type: "harvest_any", title: "Petani Rajin", desc: "Panen 5 tanaman apa saja", target: 5, rewardGold: 55, rewardPts: 8 },
-    { type: "sell_gold", title: "Hasil Pasar", desc: "Dapatkan 250G dari Shipping Bin", target: 250, rewardGold: 75, rewardPts: 10 },
-    { type: "collect_egg", title: "Peternak Pemula", desc: "Ambil 3 Telur dari Kandang Ayam", target: 3, rewardGold: 85, rewardPts: 10 },
-    { type: "catch_fish", title: "Pemancing Andal", desc: "Tangkap 3 ikan di Kolam", target: 3, rewardGold: 95, rewardPts: 12 },
-    { type: "slay_monster", title: "Penjaga Lembah", desc: "Kalahkan 4 Monster Gua / Hama Kebun", target: 4, rewardGold: 120, rewardPts: 14 },
-    { type: "mine_ore", title: "Penambang Gua", desc: "Tambang 5 batu bijih di Gua Tambang", target: 5, rewardGold: 110, rewardPts: 12 },
-    { type: "harvest_crop", crop: "turnip", title: "Panen Wortel", desc: "Panen 4 Wortel segar", target: 4, rewardGold: 65, rewardPts: 8 },
-    { type: "harvest_crop", crop: "strawberry", title: "Manisnya Stroberi", desc: "Panen 3 Stroberi", target: 3, rewardGold: 95, rewardPts: 12 },
-    { type: "harvest_crop", crop: "corn", title: "Ladang Jagung", desc: "Panen 4 Jagung", target: 4, rewardGold: 105, rewardPts: 12 },
-    { type: "harvest_crop", crop: "pumpkin", title: "Raja Labu", desc: "Panen 2 Labu Emas", target: 2, rewardGold: 165, rewardPts: 15 },
-    { type: "gift_npc", title: "Tetangga Baik", desc: "Beri 2 hadiah untuk Pak Tani", target: 2, rewardGold: 80, rewardPts: 15 },
-    { type: "sell_gold", title: "Juragan Desa", desc: "Dapatkan 800G dari Shipping Bin", target: 800, rewardGold: 180, rewardPts: 15 },
+    { type: "harvest_any", title: "Petani Rajin", desc: "Panen 5 tanaman apa saja", target: 5, rewardGold: 14, rewardPts: 8 },
+    { type: "sell_gold", title: "Hasil Pasar", desc: "Dapatkan 65G dari Shipping Bin", target: 65, rewardGold: 19, rewardPts: 10 },
+    { type: "collect_egg", title: "Peternak Pemula", desc: "Ambil 3 Telur dari Kandang Ayam", target: 3, rewardGold: 21, rewardPts: 10 },
+    { type: "catch_fish", title: "Pemancing Andal", desc: "Tangkap 3 ikan di Kolam", target: 3, rewardGold: 24, rewardPts: 12 },
+    { type: "slay_monster", title: "Penjaga Lembah", desc: "Kalahkan 4 Monster Gua / Hama Kebun", target: 4, rewardGold: 30, rewardPts: 14 },
+    { type: "mine_ore", title: "Penambang Gua", desc: "Tambang 5 batu bijih di Gua Tambang", target: 5, rewardGold: 28, rewardPts: 12 },
+    { type: "harvest_crop", crop: "turnip", title: "Panen Wortel", desc: "Panen 4 Wortel segar", target: 4, rewardGold: 16, rewardPts: 8 },
+    { type: "harvest_crop", crop: "strawberry", title: "Manisnya Stroberi", desc: "Panen 3 Stroberi", target: 3, rewardGold: 24, rewardPts: 12 },
+    { type: "harvest_crop", crop: "corn", title: "Ladang Jagung", desc: "Panen 4 Jagung", target: 4, rewardGold: 26, rewardPts: 12 },
+    { type: "harvest_crop", crop: "pumpkin", title: "Raja Labu", desc: "Panen 2 Labu Emas", target: 2, rewardGold: 41, rewardPts: 15 },
+    { type: "gift_npc", title: "Tetangga Baik", desc: "Beri 2 hadiah untuk Pak Tani", target: 2, rewardGold: 20, rewardPts: 15 },
+    { type: "sell_gold", title: "Juragan Desa", desc: "Dapatkan 200G dari Shipping Bin", target: 200, rewardGold: 45, rewardPts: 15 },
   ];
 
   // =========================
@@ -293,7 +293,7 @@
       day: 1,
       minutes: 360, // 06:00
       weather: "sunny",
-      gold: 100,
+      gold: 25,
       hp: MAX_HP,
       stamina: MAX_STAMINA,
       water: WATER_CAPS[0],
@@ -2862,7 +2862,7 @@
           const wasCold = st.darmaCold;
           st.darmaCold = false;
           state.seeds.corn = (state.seeds.corn || 0) + (enough ? 3 : 2);
-          if (enough) state.gold += 150;
+          if (enough) state.gold += 38;
           state.npc.points = Math.min(100, state.npc.points + 15);
           AudioFX.upgrade();
           saveState();
@@ -3817,19 +3817,19 @@
       const isPerfect = Math.abs(fishing.cursor - center) <= fishing.zoneWidth * 0.16;
       state.basket[fish.id] = (state.basket[fish.id] || 0) + 1;
       updateQuests("catch_fish", 1); gainSkillXp("fishing", 15);
-      if (isPerfect) state.gold += 25;
+      if (isPerfect) state.gold += 6;
 
       AudioFX.harvest();
       spawnParticles(fishing.bobberX, fishing.bobberY, fish.color, 18);
       spawnText(
         fishing.bobberX,
         fishing.bobberY - 14,
-        isPerfect ? `✨ ${fish.icon} ${fish.name} (+25G)` : `+1 ${fish.icon} ${fish.name}`,
+        isPerfect ? `✨ ${fish.icon} ${fish.name} (+6G)` : `+1 ${fish.icon} ${fish.name}`,
         isPerfect ? "#ffd866" : "#a7f3d0"
       );
       showToast(
         isPerfect
-          ? `✨ Tangkapan Sempurna! Dapat ${fish.icon} ${fish.name} (${fish.rarity}) + bonus 25G!`
+          ? `✨ Tangkapan Sempurna! Dapat ${fish.icon} ${fish.name} (${fish.rarity}) + bonus 6G!`
           : `Mantap! Dapat ${fish.icon} ${fish.name} (${fish.rarity} • ${getItemSellPrice(fish.id)}G di Shipping Bin)!`
       );
       saveState();
@@ -5331,7 +5331,7 @@
     }
 
     const isWinner = winnerId === mp.myId;
-    const prize = isWinner ? 200 : 100;
+    const prize = isWinner ? 50 : 25;
     state.gold += prize;
     AudioFX.upgrade();
     spawnParticles(player.x, player.y - 16, "#ffd866", 24);
@@ -5361,7 +5361,7 @@
         customer: "👩‍🍳 Bu Sari",
         kind: "crop_turnip",
         label: "2× 🥕 Wortel",
-        baseGold: 135,
+        baseGold: 34,
         duration: 95,
         check: () => (state.basket.turnip || 0) >= 2,
         take: () => { state.basket.turnip -= 2; },
@@ -5370,7 +5370,7 @@
         customer: "🧺 Pasar Desa",
         kind: "any_crop",
         label: "2× Hasil Kebun apa saja",
-        baseGold: 145,
+        baseGold: 36,
         duration: 90,
         check: () => Object.keys(CROPS).reduce((s, k) => s + (state.basket[k] || 0), 0) >= 2,
         take: () => {
@@ -5387,7 +5387,7 @@
         customer: "🎣 Pak Nelayan",
         kind: "any_fish",
         label: "1× 🐟 Ikan apa saja",
-        baseGold: 155,
+        baseGold: 39,
         duration: 95,
         check: () => Object.keys(FISH_POOL).reduce((s, k) => s + (state.basket[k] || 0), 0) >= 1,
         take: () => {
@@ -5403,7 +5403,7 @@
         customer: "⚒️ Pandai Besi",
         kind: "copper_ore",
         label: "2× 🪨 Bijih Tembaga (Gua)",
-        baseGold: 175,
+        baseGold: 44,
         duration: 105,
         check: () => (state.ores.copper || 0) >= 2,
         take: () => {
@@ -5417,7 +5417,7 @@
         customer: "🍰 Kafe Lembah",
         kind: "egg_order",
         label: "1× 🥚 Telur Segar",
-        baseGold: 140,
+        baseGold: 35,
         duration: 85,
         check: () => (state.basket.egg || 0) >= 1,
         take: () => { state.basket.egg -= 1; },
@@ -6175,7 +6175,7 @@
       const mult = getGoldMultiplier();
 
       if (rock.type === "chest") {
-        const g = (65 + mine.floor * 25) * mult;
+        const g = Math.max(1, Math.round((16 + mine.floor * 6) * mult));
         state.gold += g;
         state.ores.copper += 1;
         if (mine.floor >= 2) state.ores.gold_ore += 1;
@@ -6186,7 +6186,7 @@
         addContestScore(30);
       } else if (rock.type === "crystal") {
         state.ores.crystal += 1;
-        const g = 35 * mult;
+        const g = Math.max(1, Math.round(9 * mult));
         state.gold += g;
         updateQuests("mine_ore", 1); gainSkillXp("mining", 12);
         AudioFX.coin();
@@ -6194,7 +6194,7 @@
         addContestScore(22);
       } else if (rock.type === "gold_ore") {
         state.ores.gold_ore += 1;
-        const g = 20 * mult;
+        const g = Math.max(1, Math.round(5 * mult));
         state.gold += g;
         updateQuests("mine_ore", 1); gainSkillXp("mining", 12);
         AudioFX.coin();
@@ -6207,7 +6207,7 @@
         spawnText(wx, wy - 12, "🪨 +1 Tembaga", "#fdba74");
         addContestScore(12);
       } else {
-        const g = (6 + Math.floor(Math.random() * 8)) * mult;
+        const g = Math.max(1, Math.round((2 + Math.floor(Math.random() * 2)) * mult));
         state.gold += g;
         if (Math.random() < 0.35) {
           state.ores.copper += 1;
@@ -6240,7 +6240,7 @@
     if (state.meteor.hp <= 0) {
       state.meteor = null;
       triggerShake(8, 0.28);
-      const g = 160 * getGoldMultiplier();
+      const g = Math.max(1, Math.round(40 * getGoldMultiplier()));
       state.gold += g;
       state.ores.crystal += 2;
       state.ores.gold_ore += 2;
@@ -6336,7 +6336,7 @@
             gainSkillXp("combat", m.type === "boss" ? 45 : 14);
             const mult = getGoldMultiplier();
             if (m.type === "boss") {
-              const g = (180 + mine.floor * 40) * mult;
+              const g = Math.max(1, Math.round((45 + mine.floor * 10) * mult));
               state.gold += g;
               state.ores.crystal += 3;
               state.ores.gold_ore += 2;
@@ -6347,7 +6347,7 @@
               showToast(`👑 ${m.name} tumbang! Dapat +${g}G, +3 💎 Kristal Bintang & +2 ✨ Emas!`);
               updateOreHUD();
             } else {
-              const g = (22 + mine.floor * 6) * mult;
+              const g = Math.max(1, Math.round((6 + Math.round(mine.floor * 1.5)) * mult));
               state.gold += g;
               if (Math.random() < 0.35) {
                 state.ores.copper += 1;
@@ -6409,10 +6409,10 @@
 
     const cfg =
       kind === "crow"
-        ? { name: "Gagak Pencuri", icon: "🐦‍⬛", hp: 24, speed: 92, gold: 34 }
+        ? { name: "Gagak Pencuri", icon: "🐦‍⬛", hp: 24, speed: 92, gold: 9 }
         : kind === "boar"
-        ? { name: "Babi Hutan", icon: "🐗", hp: 52, speed: 68, gold: 52 }
-        : { name: "Slime Malam", icon: "🟣", hp: 44, speed: 60, gold: 46 };
+        ? { name: "Babi Hutan", icon: "🐗", hp: 52, speed: 68, gold: 13 }
+        : { name: "Slime Malam", icon: "🟣", hp: 44, speed: 60, gold: 12 };
 
     adv.pests.push({
       kind,
@@ -6612,7 +6612,7 @@
       }
 
       if (windmillCount > 0) {
-        const gain = windmillCount * 85;
+        const gain = windmillCount * 21;
         state.gold += gain;
         const growingPlots = Object.values(state.farm).filter((p) => p && p.crop);
         for (let i = 0; i < windmillCount * 2 && growingPlots.length > 0; i++) {
@@ -6853,9 +6853,9 @@
             const [sx, sy] = k.split(",").map(Number);
             if (Math.hypot(p.x - (sx + 0.5) * TILE, p.y - (sy + 0.5) * TILE) <= 4.5 * TILE) {
               p.fleeing = true;
-              state.gold += 12;
+              state.gold += 3;
               AudioFX.coin();
-              spawnText(p.x, p.y - 16, "🎃 Takut! +12G", "#fde047");
+              spawnText(p.x, p.y - 16, "🎃 Takut! +3G", "#fde047");
               updateHUD();
               break;
             }
@@ -8539,7 +8539,7 @@
     {
       id: "crops",
       title: "🌾 Paket Panen Lembah",
-      rewardGold: 250,
+      rewardGold: 63,
       perkKey: "greenhouse",
       perkLabel: "Rumah Kaca (+20% peluang panen ganda)",
       items: [
@@ -8552,7 +8552,7 @@
     {
       id: "artisan",
       title: "🧀 Paket Olahan & Ternak",
-      rewardGold: 300,
+      rewardGold: 75,
       perkKey: "artisanBonus",
       perkLabel: "+25% Harga Jual Telur, Susu, Keju & Selai",
       items: [
@@ -8565,7 +8565,7 @@
     {
       id: "fishing",
       title: "🎣 Paket Pemancing Ulung",
-      rewardGold: 300,
+      rewardGold: 75,
       perkKey: "goldenRod",
       perkLabel: "Joran Emas (+25% XP & +15% Harga Ikan)",
       items: [
@@ -8578,7 +8578,7 @@
     {
       id: "mining",
       title: "⛏️ Paket Tambang Dalam",
-      rewardGold: 400,
+      rewardGold: 100,
       perkKey: "fastTravel",
       perkLabel: "Batu Teleport (Fast Travel Kebun ↔ Desa ↔ Gua)",
       items: [
@@ -8684,7 +8684,7 @@
           if (it.source === "ores") state.ores[it.id] -= it.qty;
           else state.basket[it.id] -= it.qty;
           prog[it.id] = true;
-          state.gold += 35;
+          state.gold += 9;
           AudioFX.coin();
 
           if (isBundleComplete(bDef) && !state.bundlePerks[bDef.perkKey]) {
@@ -8695,16 +8695,16 @@
             showToast(`🎉 ${bDef.title} SELESAI! +${bDef.rewardGold}G & ${bDef.perkLabel}`);
             syncFastTravelButton();
           } else {
-            showToast(`📦 Berhasil setor ${getBundleItemLabel(it.id)}! (+35G)`);
+            showToast(`📦 Berhasil setor ${getBundleItemLabel(it.id)}! (+9G)`);
           }
 
           // Cek hadiah utama 4/4 bundle selesai
           if (countCompletedBundles() === BUNDLE_DEFS.length && !state.bundles.grandClaimed) {
             state.bundles.grandClaimed = true;
-            state.gold += 1000;
+            state.gold += 250;
             state.hp = Math.min(getMaxHp(), state.hp + 20);
             AudioFX.upgrade();
-            showToast("👑 SEMUA BUNDLE DESA SELESAI! Hadiah Utama: +1.000G & +20 Max HP Permanen!");
+            showToast("👑 SEMUA BUNDLE DESA SELESAI! Hadiah Utama: +250G & +20 Max HP Permanen!");
           }
 
           saveState();
@@ -9776,16 +9776,16 @@ Hubungan: ${formatHeartsBar(hearts)} (${s.points}/100 poin)`,
   // =========================================================
   const FORAGE_POOL = {
     spring: [
-      { id: "wild_flower", name: "Bunga Liar", icon: "🌸", gold: 28, stamina: 12, color: "#f9a8d4" },
-      { id: "forest_shroom", name: "Jamur Hutan", icon: "🍄", gold: 34, stamina: 18, color: "#fca5a5" },
+      { id: "wild_flower", name: "Bunga Liar", icon: "🌸", gold: 7, stamina: 12, color: "#f9a8d4" },
+      { id: "forest_shroom", name: "Jamur Hutan", icon: "🍄", gold: 9, stamina: 18, color: "#fca5a5" },
     ],
     summer: [
-      { id: "wild_berry", name: "Beri Liar", icon: "🫐", gold: 36, stamina: 20, color: "#93c5fd" },
-      { id: "sun_bloom", name: "Bunga Matahari", icon: "🌻", gold: 40, stamina: 14, color: "#fde047" },
+      { id: "wild_berry", name: "Beri Liar", icon: "🫐", gold: 9, stamina: 20, color: "#93c5fd" },
+      { id: "sun_bloom", name: "Bunga Matahari", icon: "🌻", gold: 10, stamina: 14, color: "#fde047" },
     ],
     autumn: [
-      { id: "walnut", name: "Kacang Kenari", icon: "🌰", gold: 42, stamina: 22, color: "#d97706" },
-      { id: "gold_shroom", name: "Jamur Emas", icon: "🍄", gold: 52, stamina: 26, color: "#facc15" },
+      { id: "walnut", name: "Kacang Kenari", icon: "🌰", gold: 11, stamina: 22, color: "#d97706" },
+      { id: "gold_shroom", name: "Jamur Emas", icon: "🍄", gold: 13, stamina: 26, color: "#facc15" },
     ],
   };
 
