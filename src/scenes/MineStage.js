@@ -1,6 +1,11 @@
-import { Renderable, Stage, game, loader } from "melonjs";
+import { Renderable, Stage, event, game, loader } from "melonjs";
 import { HOTBAR_ITEMS, MINE_GATE, ORE_INFO, TILE } from "../config/world.js";
-import { sceneContext, switchScene } from "../config/scenes.js";
+import {
+  applyCameraBounds,
+  sceneContext,
+  switchScene,
+  tickTransitionCooldown,
+} from "../config/scenes.js";
 import {
   store,
   gainSkillXp,
@@ -10,6 +15,11 @@ import {
 } from "../state/gameState.js";
 import { AudioFX } from "../systems/audio.js";
 import { tickCooking } from "../systems/cooking.js";
+import {
+  queueWorldLabel,
+  spawnParticles,
+  spawnText,
+} from "../systems/effects.js";
 import { Player } from "../entities/Player.js";
 import { showSleepOverlay, showToast } from "../ui/hud.js";
 import { refreshOpenModal } from "../ui/modals.js";
@@ -23,12 +33,12 @@ const MINE_H = MINE_ROWS * TILE;
 const EXIT_TILE = { x: 9, y: 1 };
 
 /**
- * Layer Gua Tambang: lantai batu, dinding, tangga keluar, tangga turun,
- * batu bijih (Tembaga, Emas, Kristal), Slime & Boss tiap kelipatan lantai 3.
+ * Layer Gua Tambang: latar batu gelap meluas, lantai gua, tangga keluar/turun,
+ * batu bijih, monster Slime & Boss, plus Label Dunia & FX Overlay.
  */
 class MineWorld extends Renderable {
   constructor(mineState) {
-    super(0, 0, MINE_W, MINE_H);
+    super(-500, -500, MINE_W + 1000, MINE_H + 1000);
     this.anchorPoint.set(0, 0);
     this.alwaysUpdate = true;
     this.mine = mineState;
@@ -38,15 +48,38 @@ class MineWorld extends Renderable {
   update(dt) {
     const dtSec = Math.min(dt / 1000, 0.05);
     this.elapsed += dtSec;
+    tickTransitionCooldown(dtSec);
     if (store.isSleeping || store.activeModal) return true;
 
     tickCooking(dtSec, refreshOpenModal);
 
-    // Update monster AI (mengejar player jika dekat)
     const p = this.mine.player;
     if (!p) return true;
     const { cx: px, cy: py } = p.getCenter();
 
+    // Walk-in keluar gua / turun lantai otomatis
+    if (sceneContext.transitionCooldown <= 0) {
+      const ptx = Math.floor(px / TILE);
+      const pty = Math.floor(py / TILE);
+      if (ptx === EXIT_TILE.x && pty === EXIT_TILE.y) {
+        AudioFX.footstep();
+        switchScene("farm", {
+          x: (MINE_GATE.x1 + 0.5) * TILE,
+          y: (MINE_GATE.y2 + 1.15) * TILE,
+          facing: "down",
+        });
+        return true;
+      }
+      const stDown = this.mine.stairsDown;
+      const aliveBoss = this.mine.monsters.some((m) => m.isBoss && m.hp > 0);
+      if (!aliveBoss && stDown && ptx === stDown.x && pty === stDown.y) {
+        AudioFX.upgrade();
+        switchScene("mine", { mineFloor: this.mine.floor + 1 });
+        return true;
+      }
+    }
+
+    // Update monster AI
     for (const m of this.mine.monsters) {
       if (m.hp <= 0) continue;
       if (m.hurtTimer > 0) m.hurtTimer = Math.max(0, m.hurtTimer - dtSec);
@@ -67,7 +100,6 @@ class MineWorld extends Renderable {
         }
       }
 
-      // Kontak dengan player -> damage
       const hitDist = m.isBoss ? 34 : 24;
       if (dist < hitDist && p.invulnTimer <= 0) {
         let dmg = m.dmg;
@@ -75,14 +107,14 @@ class MineWorld extends Renderable {
         store.state.hp = Math.max(0, store.state.hp - dmg);
         p.invulnTimer = 0.85;
         AudioFX.hurt();
+        spawnParticles(px, py, "#f43f5e", 10);
+        spawnText(px, py - 14, `-${dmg}❤️`, "#fda4af");
         store.notify();
-        showToast(`💥 Terkena serangan ${m.name}! (-${dmg}❤️ HP)`);
 
         if (store.state.hp <= 0) {
-          showToast("😵 Pingsan di Gua Tambang! Dibawa pulang ke kebun...");
+          showToast("😵 Pingsan di Gua Tambang! Dibawa pulang ke rumah...");
           store.state.hp = getMaxHp();
-          switchScene("farm", { x: (MINE_GATE.x1 + 0.5) * TILE, y: (MINE_GATE.y2 + 1) * TILE });
-          startSleep("Kamu pingsan di gua dan bangun keesokan paginya.", {
+          startSleep("Kamu pingsan di gua dan bangun di rumah keesokan paginya.", {
             showToast,
             onSleepOverlay: showSleepOverlay,
           });
@@ -96,6 +128,10 @@ class MineWorld extends Renderable {
 
   draw(renderer) {
     const t = this.elapsed;
+
+    // Latar gelap luar gua agar fullscreen tetap rapi
+    renderer.setColor("#15131c");
+    renderer.fillRect(-500, -500, MINE_W + 1000, MINE_H + 1000);
 
     // 1. Lantai & Dinding Gua
     for (let y = 0; y < MINE_ROWS; y++) {
@@ -124,8 +160,9 @@ class MineWorld extends Renderable {
     for (let r = 0; r < 4; r++) {
       renderer.fillRect(ex + 12, ey + 8 + r * 9, TILE - 24, 4);
     }
+    queueWorldLabel(ex + 24, ey - 4, "🪜 KE KEBUN", "rgba(120, 53, 15, 0.94)");
 
-    // 3. Tangga Turun ke Lantai Berikutnya (jika sudah terbuka)
+    // 3. Tangga Turun ke Lantai Berikutnya
     if (this.mine.stairsDown) {
       const sx = this.mine.stairsDown.x * TILE;
       const sy = this.mine.stairsDown.y * TILE;
@@ -137,6 +174,7 @@ class MineWorld extends Renderable {
       for (let r = 0; r < 3; r++) {
         renderer.fillRect(sx + 12, sy + 12 + r * 9, TILE - 24, 4);
       }
+      queueWorldLabel(sx + 24, sy - 6, `⬇️ LT.${this.mine.floor + 1}`, "rgba(30, 27, 58, 0.94)");
     }
 
     // 4. Batu Bijih
@@ -233,8 +271,9 @@ export class MineStage extends Stage {
     this.mineState.player = this.player;
     game.world.addChild(this.player, 10);
 
-    game.viewport.setBounds(0, 0, MINE_W, MINE_H);
-    game.viewport.follow(this.player, game.viewport.AXIS.BOTH, 0.16);
+    this._onResize = () => applyCameraBounds(MINE_W, MINE_H, this.player, 0.16);
+    this._onResize();
+    event.on(event.VIEWPORT_ONRESIZE, this._onResize);
 
     this.updateZoneHud();
     showToast(
@@ -359,7 +398,11 @@ export class MineStage extends Stage {
         updateQuests("mine_ore", 1);
         gainSkillXp("mining", 12, showToast, () => AudioFX.upgrade());
         addContestScore(15, `Tambang ${ore.name}`);
+        spawnParticles((tx + 0.5) * TILE, (ty + 0.5) * TILE, ore.color, 12);
+        spawnText((tx + 0.5) * TILE, ty * TILE, `+1 ${ore.icon}`, ore.color);
         showToast(`${ore.icon} Dapat +1 ${ore.name}!`);
+      } else {
+        spawnParticles((tx + 0.5) * TILE, (ty + 0.5) * TILE, "#9ca3af", 6);
       }
       store.save();
       store.notify();
@@ -398,6 +441,8 @@ export class MineStage extends Stage {
         m.y += dir.dy * 16;
         hitAny = true;
         AudioFX.hit();
+        spawnParticles(m.x, m.y, isCrit ? "#fde047" : "#fca5a5", isCrit ? 14 : 8);
+        spawnText(m.x, m.y - 18, isCrit ? `💥 ${dmg}!` : `-${dmg}`, isCrit ? "#fde047" : "#ffffff");
 
         if (m.hp <= 0) {
           const goldDrop = m.isBoss ? 65 + this.floor * 12 : 12 + this.floor * 3;
@@ -405,6 +450,7 @@ export class MineStage extends Stage {
           if (m.isBoss) {
             store.state.ores.crystal = (store.state.ores.crystal || 0) + 2;
             AudioFX.boom();
+            spawnParticles(m.x, m.y, "#38bdf8", 24);
             showToast(`🏆 ${m.name} KALAH! +${goldDrop}G & +2 💎 Kristal!`);
             addContestScore(80, "Kalahkan Boss");
           } else {
@@ -440,12 +486,16 @@ export class MineStage extends Stage {
     const el = document.getElementById("zone-hud-pill");
     if (!el) return;
     const o = store.state.ores || {};
-    el.textContent = `⛏️ Gua Lt.${this.floor} · 🪨${o.copper || 0} ✨${o.gold_ore || 0} 💎${o.crystal || 0} (Tangga Atas: Pulang)`;
+    el.textContent = `⛏️ Gua Lt.${this.floor} · 🪨${o.copper || 0} ✨${o.gold_ore || 0} 💎${o.crystal || 0}`;
     el.classList.remove("hidden");
   }
 
   onDestroyEvent() {
     document.getElementById("zone-hud-pill")?.classList.add("hidden");
+    if (this._onResize) {
+      event.off(event.VIEWPORT_ONRESIZE, this._onResize);
+      this._onResize = null;
+    }
     this.worldLayer = null;
     this.player = null;
     this.mineState = null;

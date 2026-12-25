@@ -1,4 +1,4 @@
-import { Renderable, Stage, game, loader } from "melonjs";
+import { Renderable, Stage, event, game, loader } from "melonjs";
 import {
   COLS,
   FOOD_DEFS,
@@ -20,11 +20,20 @@ import {
   inRect,
   isSolidVillageTile,
 } from "../config/world.js";
-import { sceneContext, switchScene } from "../config/scenes.js";
+import {
+  applyCameraBounds,
+  sceneContext,
+  switchScene,
+  tickTransitionCooldown,
+} from "../config/scenes.js";
 import { getMaxHp, getSeasonInfo, store } from "../state/gameState.js";
 import { AudioFX } from "../systems/audio.js";
 import { advanceClock } from "../systems/farming.js";
 import { tickCooking } from "../systems/cooking.js";
+import { openBundlesModal, countCompletedBundles, BUNDLE_DEFS } from "../systems/bundles.js";
+import { checkAutoCollectForage, collectForageAt, queueForageIcons, spawnDailyForage } from "../systems/forage.js";
+import { queueWorldLabel } from "../systems/effects.js";
+import { RemotePlayers, syncMyPosition } from "../systems/multiplayer.js";
 import { WorldProp } from "../renderables/WorldProp.js";
 import { AtmosphereOverlay } from "../renderables/AtmosphereOverlay.js";
 import { Player } from "../entities/Player.js";
@@ -49,7 +58,6 @@ class VillageTerrain extends Renderable {
     const { season } = getSeasonInfo();
     const t = this.elapsed;
 
-    // 1. Rumput desa
     for (let y = 0; y < ROWS; y++) {
       for (let x = 0; x < COLS; x++) {
         renderer.setColor((x + y) % 2 === 0 ? season.grassA : season.grassB);
@@ -57,12 +65,10 @@ class VillageTerrain extends Renderable {
       }
     }
 
-    // 2. Jalan utama & Alun-Alun Desa
     this.drawPlaza(renderer, 0, 4 * TILE + 6, 22 * TILE, 72);
     this.drawPlaza(renderer, 10 * TILE, 5 * TILE, 5 * TILE, 9 * TILE);
     this.drawPlaza(renderer, 4 * TILE, 9 * TILE + 8, 17 * TILE, 56);
 
-    // 3. Pohon pembatas pinggir desa (kecuali jalur barat y=4..5 kembali ke Kebun)
     const treeKey =
       season.id === "autumn"
         ? "tree_autumn"
@@ -93,6 +99,20 @@ class VillageTerrain extends Renderable {
         }
       }
     }
+
+    // Item Forage & Label Dunia Desa Lembah
+    queueForageIcons("village", t);
+    queueWorldLabel(1.2 * TILE, 3.6 * TILE, "⬅️ KE KEBUN", "rgba(22, 101, 52, 0.94)");
+    queueWorldLabel(((V_BAKERY.x1 + V_BAKERY.x2 + 1) / 2) * TILE, V_BAKERY.y1 * TILE + 4, "🍞 KEDAI BU SARI");
+    queueWorldLabel(((V_SMITHY.x1 + V_SMITHY.x2 + 1) / 2) * TILE, V_SMITHY.y1 * TILE + 4, "⚒️ BENGKEL BIMA");
+    queueWorldLabel(((V_FOUNTAIN.x1 + V_FOUNTAIN.x2 + 1) / 2) * TILE, V_FOUNTAIN.y1 * TILE - 4, "⛲ AIR MANCUR");
+    queueWorldLabel(V_NEWS_BOARD.x * TILE + 24, V_NEWS_BOARD.y * TILE - 4, "📋 BERITA");
+    queueWorldLabel(
+      V_DONATION_STATUE.x * TILE + 24,
+      V_DONATION_STATUE.y * TILE - 14,
+      `🏛️ BUNDLE (${countCompletedBundles()}/${BUNDLE_DEFS.length})`,
+      "rgba(161, 98, 7, 0.94)"
+    );
   }
 
   drawPlaza(renderer, x, y, w, h) {
@@ -155,14 +175,10 @@ class VillageNPCs extends Renderable {
   }
 }
 
-/**
- * Scene Desa Lembah — Tahap 7:
- * Terhubung via walk-in dari jalur timur Kebun.
- * Berisi Kedai Bu Sari (Bakery), Bengkel Pandai Besi Bima (Smithy),
- * Air Mancur & Patung Donasi Desa bersama Lani.
- */
 export class VillageStage extends Stage {
   onResetEvent() {
+    spawnDailyForage(false);
+
     this.npcs = [
       { id: "sari", name: "Bu Sari", sprite: "npc_sari", x: 6.2 * TILE, y: 5.5 * TILE, minX: 4.5 * TILE, maxX: 8.5 * TILE, dir: 1, speed: 24, waitTimer: 0, walkTimer: 0 },
       { id: "bima", name: "Pandai Besi Bima", sprite: "npc_bima", x: 12.2 * TILE, y: 5.2 * TILE, minX: 10.5 * TILE, maxX: 14.5 * TILE, dir: -1, speed: 20, waitTimer: 0, walkTimer: 0 },
@@ -185,6 +201,9 @@ export class VillageStage extends Stage {
     this.npcLayer = new VillageNPCs(this.npcs);
     game.world.addChild(this.npcLayer, 8);
 
+    this.remotes = new RemotePlayers();
+    game.world.addChild(this.remotes, 9);
+
     const startX = sceneContext.spawnX ?? 1.5 * TILE;
     const startY = sceneContext.spawnY ?? 4.5 * TILE;
     this.player = new Player(startX, startY, (tx, ty) => this.handleInteract(tx, ty), {
@@ -204,12 +223,15 @@ export class VillageStage extends Stage {
       }
       update(dt) {
         const dtSec = Math.min(dt / 1000, 0.05);
+        tickTransitionCooldown(dtSec);
         advanceClock(dtSec, { showToast, onSleepOverlay: showSleepOverlay });
         tickCooking(dtSec, refreshOpenModal);
 
-        // Transisi walk-in kembali ke Kebun di jalur barat (x <= 0.35 TILE, y di baris 4..5)
         const p = stageRef.player;
-        if (p && !store.activeModal && p.pos.x <= 0.35 * TILE && p.pos.y >= 3.4 * TILE && p.pos.y <= 5.6 * TILE) {
+        syncMyPosition(p, dtSec);
+        checkAutoCollectForage("village", p);
+
+        if (p && !store.activeModal && sceneContext.transitionCooldown <= 0 && p.pos.x <= 0.35 * TILE && p.pos.y >= 3.4 * TILE && p.pos.y <= 5.6 * TILE) {
           switchScene("farm", { x: (COLS - 2.2) * TILE, y: 4.5 * TILE, facing: "left" });
         }
         return true;
@@ -218,15 +240,16 @@ export class VillageStage extends Stage {
     })();
     game.world.addChild(this.ticker, 0);
 
-    game.viewport.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-    game.viewport.follow(this.player, game.viewport.AXIS.BOTH, 0.14);
+    this._onResize = () => applyCameraBounds(WORLD_WIDTH, WORLD_HEIGHT, this.player, 0.14);
+    this._onResize();
+    event.on(event.VIEWPORT_ONRESIZE, this._onResize);
 
     const el = document.getElementById("zone-hud-pill");
     if (el) {
-      el.textContent = "🏘️ Desa Lembah · Kedai Bu Sari · Bengkel Bima · Air Mancur (Jalan Barat: Pulang Kebun)";
+      el.textContent = "🏘️ Desa Lembah · Kedai Bu Sari · Bengkel Bima · Bundle Desa (Barat: Kebun)";
       el.classList.remove("hidden");
     }
-    showToast("🏘️ Selamat datang di Desa Lembah! Kunjungi Kedai Bu Sari, Bengkel Bima & Air Mancur.");
+    showToast("🏘️ Selamat datang di Desa Lembah! Cek 🏛️ Bundle Desa di Patung atau temui Lani!");
   }
 
   addBuilding(rect, spriteKey, options = {}) {
@@ -238,7 +261,16 @@ export class VillageStage extends Stage {
   }
 
   handleInteract(tx, ty) {
-    // 1. Cek NPC dekat target
+    // Cek forage klik
+    const vForage = store.state.forage?.village;
+    if (Array.isArray(vForage)) {
+      const idx = vForage.findIndex((f) => f.x === tx && f.y === ty);
+      if (idx >= 0) {
+        collectForageAt("village", idx);
+        return;
+      }
+    }
+
     for (const n of this.npcs) {
       const ntx = Math.floor((n.x + 22) / TILE);
       const nty = Math.floor((n.y + 24) / TILE);
@@ -249,16 +281,18 @@ export class VillageStage extends Stage {
       }
     }
 
-    // 2. Bangunan langsung
     if (inRect(tx, ty, V_BAKERY)) return this.openBakeryMenu();
     if (inRect(tx, ty, V_SMITHY)) return this.openSmithyMenu();
     if (inRect(tx, ty, V_FOUNTAIN)) return this.useFountain();
-    if (tx === V_DONATION_STATUE.x && ty === V_DONATION_STATUE.y) return this.openDonationMenu();
+    if (tx === V_DONATION_STATUE.x && ty === V_DONATION_STATUE.y) return openBundlesModal();
     if (tx === V_NEWS_BOARD.x && ty === V_NEWS_BOARD.y) {
       openDialogue(
         "📋 Papan Berita Desa Lembah",
-        `Total Donasi Pembangunan Desa: ${store.state.villageDonation || 0}G • Lantai Gua Terdalam: Lt.${store.state.deepestFloor || 1} • Rekor Lomba 90d: ${store.state.bestContestScore || 0} pts.`,
-        [{ label: "Tutup", onClick: closeDialogue }]
+        `Bundle Desa: ${countCompletedBundles()}/${BUNDLE_DEFS.length} • Donasi Desa: ${store.state.villageDonation || 0}G • Lantai Gua Terdalam: Lt.${store.state.deepestFloor || 1} • Rekor Lomba: ${store.state.bestContestScore || 0} pts.`,
+        [
+          { label: "🏛️ Lihat Bundle Desa", cls: "green", onClick: () => openBundlesModal() },
+          { label: "Tutup", onClick: closeDialogue },
+        ]
       );
     }
   }
@@ -379,9 +413,10 @@ export class VillageStage extends Stage {
   openLaniMenu() {
     openDialogue(
       "🌸 Lani — Penjaga Alun-Alun",
-      "Air Mancur di tengah desa bisa memulihkan tenaga & HP kamu penuh 1× sehari. Kamu juga bisa berdonasi di Patung Desa untuk memperindah lembah!",
+      "Selesaikan Bundle Komunitas Desa di Patung untuk membuka bonus permanen & 🧭 Batu Teleport! Air Mancur juga bisa memulihkan tenaga 1× sehari.",
       [
-        { label: "⛲ Istirahat di Air Mancur", cls: "green", onClick: () => { closeDialogue(); this.useFountain(); } },
+        { label: `🏛️ Bundle Komunitas (${countCompletedBundles()}/${BUNDLE_DEFS.length})`, cls: "green", onClick: () => openBundlesModal() },
+        { label: "⛲ Istirahat di Air Mancur", cls: "secondary", onClick: () => { closeDialogue(); this.useFountain(); } },
         { label: "🗿 Donasi Patung Desa", cls: "secondary", onClick: () => this.openDonationMenu() },
         { label: "Tutup", onClick: closeDialogue },
       ]
@@ -410,6 +445,7 @@ export class VillageStage extends Stage {
             this.openDonationMenu();
           },
         },
+        { label: "🏛️ Lihat Bundle Desa", cls: "secondary", onClick: () => openBundlesModal() },
         { label: "Tutup", onClick: closeDialogue },
       ]
     );
@@ -423,8 +459,13 @@ export class VillageStage extends Stage {
 
   onDestroyEvent() {
     document.getElementById("zone-hud-pill")?.classList.add("hidden");
+    if (this._onResize) {
+      event.off(event.VIEWPORT_ONRESIZE, this._onResize);
+      this._onResize = null;
+    }
     this.terrain = null;
     this.npcLayer = null;
+    this.remotes = null;
     this.player = null;
     this.atmosphere = null;
     this.ticker = null;

@@ -272,6 +272,30 @@ export function renderShop() {
       });
       list.appendChild(row);
     });
+
+    const acOwned = !!st.autoCropper?.owned;
+    const acCost = discountedPrice(1500, st);
+    const acRow = document.createElement("div");
+    acRow.className = "list-row";
+    acRow.innerHTML = `
+      <div class="list-info">
+        <strong>🤖 Auto-Cropper End-Game ${acOwned ? "(Dimiliki)" : ""}</strong>
+        <small>Otomatis menyiram, memanen &amp; menanam ulang kebun tiap 8 detik!</small>
+      </div>
+      <button class="action-btn green" ${acOwned || st.gold < acCost ? "disabled" : ""}>${acOwned ? "AKTIF" : `${acCost}G`}</button>
+    `;
+    acRow.querySelector("button").addEventListener("click", () => {
+      if (acOwned || st.gold < acCost) return;
+      st.gold -= acCost;
+      st.autoCropper = { owned: true, enabled: true, autoReplant: true, totalHarvested: 0 };
+      AudioFX.upgrade();
+      store.save();
+      store.notify();
+      renderShop();
+      showToast("🤖 Auto-Cropper terpasang di samping kolam! Kebun kini otomatis!");
+    });
+    list.appendChild(acRow);
+
     shopBody.appendChild(list);
   } else if (activeShopTab === "npc") {
     const hearts = getNpcHearts(st);

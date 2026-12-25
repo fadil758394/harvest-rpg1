@@ -97,6 +97,9 @@ export function renderHUD() {
   if (elGold) elGold.textContent = String(st.gold);
   if (elBasket) elBasket.textContent = `${getBasketTotal(st)}/${getBasketMax(st)}`;
   if (questDot) questDot.classList.toggle("hidden", !hasClaimableQuest(st));
+
+  const warpBtn = document.getElementById("btn-warp");
+  if (warpBtn) warpBtn.classList.toggle("hidden", !st.bundlePerks?.fastTravel);
 }
 
 export function renderHotbar() {
@@ -138,7 +141,7 @@ export function renderHotbar() {
   });
 }
 
-export function initHUD({ onSleepClick, onOpenModal } = {}) {
+export function initHUD({ onSleepClick, onOpenModal, onBuildClick, onWarpClick, onCancelBuild } = {}) {
   const sync = () => {
     renderHUD();
     renderHotbar();
@@ -151,6 +154,10 @@ export function initHUD({ onSleepClick, onOpenModal } = {}) {
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) {
       return;
     }
+    if (e.key === "Escape" && store.buildMode) {
+      onCancelBuild?.();
+      return;
+    }
     if (store.activeModal) return;
     if (e.key >= "1" && e.key <= "9") {
       const idx = Number(e.key) - 1;
@@ -159,6 +166,8 @@ export function initHUD({ onSleepClick, onOpenModal } = {}) {
       store.setActiveTool(9);
     } else if (e.key === "i" || e.key === "I") {
       onOpenModal?.("inventory");
+    } else if (e.key === "b" || e.key === "B") {
+      onBuildClick?.();
     }
   });
 
@@ -168,6 +177,18 @@ export function initHUD({ onSleepClick, onOpenModal } = {}) {
 
   document.getElementById("btn-cook")?.addEventListener("click", () => {
     onOpenModal?.("cook");
+  });
+
+  document.getElementById("btn-build")?.addEventListener("click", () => {
+    onBuildClick?.();
+  });
+
+  document.getElementById("btn-build-cancel")?.addEventListener("click", () => {
+    onCancelBuild?.();
+  });
+
+  document.getElementById("btn-warp")?.addEventListener("click", () => {
+    onWarpClick?.();
   });
 
   document.getElementById("btn-journal")?.addEventListener("click", () => {
@@ -193,6 +214,22 @@ export function initHUD({ onSleepClick, onOpenModal } = {}) {
   document.getElementById("btn-quick-sleep")?.addEventListener("click", () => {
     onSleepClick?.();
   });
+
+  const btnFs = document.getElementById("btn-fullscreen");
+  if (btnFs) {
+    btnFs.addEventListener("click", async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen?.();
+          showToast("⛶ Mode Layar Penuh aktif!");
+        } else {
+          await document.exitFullscreen?.();
+        }
+      } catch {
+        showToast("Browser tidak mendukung fullscreen otomatis.");
+      }
+    });
+  }
 
   const btnBgm = document.getElementById("btn-bgm");
   if (btnBgm) {

@@ -325,9 +325,70 @@ export function getToolArea(tx, ty, level = 1, facing = "down") {
   return tiles;
 }
 
-export function isSolidFarmTile(tx, ty) {
+// Koordinat Interior Rumah (12x10)
+export const HOME_COLS = 12;
+export const HOME_ROWS = 10;
+export const HOME_W = HOME_COLS * TILE;
+export const HOME_H = HOME_ROWS * TILE;
+export const HOME_DOOR = { x1: 5, x2: 6, y: 9 };
+export const HOME_BED = { x1: 1, x2: 2, y1: 2, y2: 4 };
+export const HOME_STOVE = { x: 8, y: 2 };
+export const HOME_FRIDGE = { x: 10, y: 2 };
+export const HOME_FIREPLACE = { x1: 5, x2: 6, y: 1 };
+export const HOME_BOOKSHELF = { x: 3, y: 1 };
+export const HOME_TABLE = { x1: 7, x2: 9, y1: 5, y2: 6 };
+export const HOME_PLANTS = [
+  { x: 1, y: 7 },
+  { x: 10, y: 7 },
+];
+
+// Struktur yang bisa dibangun di Kebun
+export const STRUCT_DEFS = {
+  sprinkler: {
+    id: "sprinkler",
+    name: "Sprinkler 3×3",
+    icon: "💦",
+    costGold: 120,
+    reqOres: { copper: 2 },
+    desc: "Otomatis menyiram petak lahan 3×3 di sekitarnya setiap pagi!",
+  },
+  lamp: {
+    id: "lamp",
+    name: "Lampu Kebun",
+    icon: "🏮",
+    costGold: 65,
+    reqOres: { copper: 1 },
+    desc: "Menerangi area kebun saat malam hari dengan cahaya hangat.",
+  },
+  turret: {
+    id: "turret",
+    name: "Menara Penjaga",
+    icon: "🗼",
+    costGold: 180,
+    reqOres: { copper: 2, gold_ore: 1 },
+    desc: "Menembak otomatis Slime hama liar yang masuk ke kebun!",
+  },
+};
+
+export function isSolidHomeTile(tx, ty) {
+  if (tx < 0 || tx >= HOME_COLS || ty < 0 || ty >= HOME_ROWS) return true;
+  if ((tx === HOME_DOOR.x1 || tx === HOME_DOOR.x2) && ty === HOME_DOOR.y) return false;
+  if (tx === 0 || tx === HOME_COLS - 1 || ty <= 1 || ty === HOME_ROWS - 1) return true;
+  if (inRect(tx, ty, HOME_BED)) return true;
+  if (tx === HOME_STOVE.x && ty === HOME_STOVE.y) return true;
+  if (tx === HOME_FRIDGE.x && ty === HOME_FRIDGE.y) return true;
+  if (inRect(tx, ty, HOME_TABLE)) return true;
+  if (HOME_PLANTS.some((p) => p.x === tx && p.y === ty)) return true;
+  return false;
+}
+
+export function isSolidFarmTile(tx, ty, st = null) {
   if (tx <= 0 || ty <= 0 || ty >= ROWS - 1) return true;
   if (tx >= COLS - 1 && !(ty === 4 || ty === 5)) return true;
+
+  // Pintu rumah & mulut Gua Tambang bisa diinjak untuk walk-in otomatis!
+  if (tx === HOUSE.doorX && ty === HOUSE.doorY) return false;
+  if ((tx === MINE_GATE.x1 || tx === MINE_GATE.x2) && ty === MINE_GATE.y2) return false;
 
   if (inRect(tx, ty, HOUSE)) return true;
   if (inRect(tx, ty, MINE_GATE)) return true;
@@ -338,6 +399,7 @@ export function isSolidFarmTile(tx, ty) {
   if (tx === QUEST_BOARD.x && ty === QUEST_BOARD.y) return true;
   if (tx === CHEESE_STATION.x && ty === CHEESE_STATION.y) return true;
   if (tx === JAM_STATION.x && ty === JAM_STATION.y) return true;
+  if (st?.autoCropper?.owned && tx === AUTO_CROP_STATION.x && ty === AUTO_CROP_STATION.y) return true;
 
   return false;
 }

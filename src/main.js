@@ -1,28 +1,44 @@
 import { Application, audio, input, loader, state, video } from "melonjs";
-import { VIEWPORT_WIDTH, VIEWPORT_HEIGHT } from "./config/world.js";
 import { ALL_ASSETS } from "./config/assets.js";
-import { SCENE_FARM, SCENE_MINE, SCENE_VILLAGE, sceneContext } from "./config/scenes.js";
+import {
+  SCENE_FARM,
+  SCENE_HOME,
+  SCENE_MINE,
+  SCENE_VILLAGE,
+  sceneContext,
+} from "./config/scenes.js";
 import { FarmStage } from "./scenes/FarmStage.js";
+import { HomeStage } from "./scenes/HomeStage.js";
 import { MineStage } from "./scenes/MineStage.js";
 import { VillageStage } from "./scenes/VillageStage.js";
 import { initFishingUI } from "./systems/fishing.js";
 import { quickEatFirstFood } from "./systems/cooking.js";
 import { initContestUI } from "./systems/contest.js";
+import { openFastTravelModal } from "./systems/bundles.js";
+import { initOverlayLoop } from "./systems/effects.js";
+import { openBuildMenu, setBuildMode } from "./systems/structures.js";
 import { initHUD, showToast } from "./ui/hud.js";
 import { initModals, openModal } from "./ui/modals.js";
 import { initTouchControls } from "./ui/touchControls.js";
 
 async function bootstrap() {
-  const app = new Application(VIEWPORT_WIDTH, VIEWPORT_HEIGHT, {
+  const screenEl = document.getElementById("melon-screen");
+
+  // Fullscreen 1-layar proporsional (1:1 square pixel, anti-gepeng):
+  // scaleMethod "fill-max" mengisi 100% layar edge-to-edge dengan rasio desain 840x560 (3:2)
+  const app = new Application(840, 560, {
     parent: "melon-screen",
+    scaleTarget: screenEl,
     renderer: video.AUTO,
-    scale: 1,
+    scale: "auto",
+    scaleMethod: "fill-max",
     antiAlias: false,
     textureFilter: "nearest",
-    backgroundColor: "#243b24",
+    backgroundColor: "#1c1410",
   });
 
   await app.init();
+  initOverlayLoop();
   audio.init("mp3");
 
   // Binding keyboard gerak, aksi & tebas pedang
@@ -50,11 +66,13 @@ async function bootstrap() {
 
   const stages = {
     farm: new FarmStage(),
+    home: new HomeStage(),
     mine: new MineStage(),
     village: new VillageStage(),
   };
 
   state.set(SCENE_FARM, stages.farm);
+  state.set(SCENE_HOME, stages.home);
   state.set(SCENE_MINE, stages.mine);
   state.set(SCENE_VILLAGE, stages.village);
   state.change(SCENE_FARM);
@@ -73,14 +91,27 @@ async function bootstrap() {
   initHUD({
     onSleepClick: () => stages.farm.triggerSleepNow(),
     onOpenModal: (type, subTab) => openModal(type, subTab),
+    onBuildClick: () => {
+      if (sceneContext.current !== "farm") {
+        showToast("🏗️ Mode Bangun hanya bisa dipakai di Kebun!");
+        return;
+      }
+      openBuildMenu();
+    },
+    onCancelBuild: () => setBuildMode(null),
+    onWarpClick: () => openFastTravelModal(),
   });
 
-  // Daftarkan Service Worker PWA
+  // Resize ulang saat fullscreen berubah
+  document.addEventListener("fullscreenchange", () => {
+    setTimeout(() => app.resize(), 80);
+  });
+
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
 
-  showToast("🌾 Harvest Valley (melonJS Edition) siap! Jelajahi Kebun, Gua Tambang ⛏️ & Desa Lembah 🏘️!");
+  showToast("🌾 Selamat datang! Masuk 🏠 Rumah untuk tidur di kasur, atau jelajahi ⚔️ Gua & 🏘️ Desa!");
 }
 
 void bootstrap().catch((err) => {

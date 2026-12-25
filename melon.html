@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
-  <meta name="theme-color" content="#3a5a40" />
+  <meta name="theme-color" content="#1c1410" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Harvest Valley" />
@@ -16,26 +16,47 @@
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
   <link rel="stylesheet" href="style.css" />
   <style>
+    /* Fullscreen 1-Layar Imersif (Tanpa kotak 900px, tanpa gepeng horizontal!) */
     html, body {
+      width: 100%;
       height: 100%;
+      margin: 0;
+      padding: 0 !important;
       overflow: hidden;
+      background: #1c1410;
+      display: block !important;
     }
+
     .app {
+      position: fixed;
+      inset: 0;
+      width: 100vw !important;
+      max-width: none !important;
+      height: 100dvh !important;
+      max-height: 100dvh !important;
+      margin: 0;
+      padding: 0;
+      gap: 0 !important;
+      overflow: hidden;
+      background: #1c1410;
+    }
+
+    .stage-wrap {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw;
       height: 100dvh;
-      max-height: 100dvh;
-      display: flex;
-      flex-direction: column;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      background: #1c1410 !important;
       overflow: hidden;
     }
-    .stage-wrap {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-    }
+
     #melon-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
       width: 100%;
       height: 100%;
       display: flex;
@@ -43,82 +64,260 @@
       justify-content: center;
       overflow: hidden;
     }
+
+    /* Reset aturan canvas bawaan style.css agar rasio 1:1 melonJS tidak gepeng */
     #melon-screen canvas {
-      image-rendering: pixelated;
       width: auto;
-      height: 100%;
-      max-width: 100%;
-      max-height: 100%;
-      aspect-ratio: 864 / 624;
+      height: auto;
+      max-width: none;
+      max-height: none;
+      aspect-ratio: auto !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      image-rendering: pixelated;
       display: block;
-      border-radius: 12px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
     }
-    .melon-footer {
+
+    #fx-overlay {
+      position: fixed;
+      pointer-events: none;
+      z-index: 6;
+      aspect-ratio: auto !important;
+      width: auto;
+      height: auto;
+      cursor: default !important;
+    }
+
+    /* Floating Compact HUD (1 baris ramping di atas layar) */
+    .hud {
+      position: fixed;
+      top: 8px;
+      left: 10px;
+      right: 10px;
+      z-index: 25;
+      background: rgba(28, 19, 13, 0.78) !important;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(240, 192, 90, 0.4) !important;
+      border-radius: 12px !important;
+      padding: 5px 10px !important;
+      gap: 6px !important;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45) !important;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .hud::-webkit-scrollbar { display: none; }
+    .hud-left, .hud-center, .hud-right {
+      flex-wrap: nowrap !important;
+      gap: 5px !important;
       flex-shrink: 0;
+    }
+    .hud .badge {
+      padding: 3px 7px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .hud .bar {
+      width: 52px;
+      height: 9px;
+    }
+    .hud .icon-btn {
+      padding: 4px 7px;
+      font-size: 13px;
+      line-height: 1.1;
+      flex-shrink: 0;
+    }
+
+    /* Floating Bottom Hotbar Dock */
+    .melon-footer {
+      position: fixed;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      max-width: calc(100vw - 16px);
+      pointer-events: none;
+    }
+    .melon-footer .hotbar {
+      pointer-events: auto;
+      background: rgba(28, 19, 13, 0.82);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(240, 192, 90, 0.44);
+      border-radius: 12px;
+      padding: 5px 7px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      flex-wrap: nowrap !important;
+      overflow-x: auto;
+      max-width: calc(100vw - 16px);
+      scrollbar-width: none;
+    }
+    .melon-footer .hotbar::-webkit-scrollbar { display: none; }
+    .melon-footer .hotbar .slot {
+      position: relative;
+      width: 54px;
+      height: 54px;
+      min-height: 54px;
+      padding: 6px 3px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 2px;
+      overflow: hidden;
+    }
+    .melon-footer .hotbar .slot .key {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 9px;
+      font-weight: 700;
+      color: rgba(255, 240, 200, 0.65);
+      line-height: 1;
+    }
+    .melon-footer .hotbar .slot .icon {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 10px;
-      padding: 4px 10px 6px;
-      flex-wrap: wrap;
+      height: 24px;
+      font-size: 19px;
+      line-height: 1;
+    }
+    .melon-footer .hotbar .slot .icon img {
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+    }
+    .melon-footer .hotbar .slot .label {
+      font-size: 9.5px;
+      font-weight: 700;
+      line-height: 1;
+      color: #f3e4c8;
+      white-space: nowrap;
+    }
+    .melon-footer .hotbar .slot .qty {
+      position: absolute;
+      top: 2px;
+      right: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      color: #ffd866;
+      line-height: 1;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
     }
     .melon-hint {
-      font-size: 12px;
-      color: rgba(255, 247, 224, 0.78);
+      font-size: 11px;
+      color: rgba(255, 247, 224, 0.85);
+      background: rgba(20, 14, 10, 0.65);
+      padding: 2px 10px;
+      border-radius: 999px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
     }
+
+    /* Floating overlays & banners */
     .zone-float-hud {
-      position: absolute;
-      top: 10px;
+      position: fixed;
+      top: 56px;
       left: 12px;
-      z-index: 15;
-      background: rgba(24, 16, 12, 0.85);
+      z-index: 20;
+      background: rgba(24, 16, 12, 0.84);
       border: 1px solid rgba(250, 204, 21, 0.45);
       color: #fef3c7;
-      padding: 5px 11px;
-      border-radius: 10px;
+      padding: 4px 11px;
+      border-radius: 9px;
       font-size: 12px;
       font-weight: 700;
       pointer-events: none;
     }
     .contest-float-hud {
-      position: absolute;
-      top: 10px;
+      position: fixed;
+      top: 56px;
       right: 12px;
-      z-index: 15;
+      z-index: 20;
       background: rgba(120, 53, 15, 0.92);
       border: 1px solid #facc15;
       color: #fef08a;
-      padding: 5px 12px;
-      border-radius: 10px;
+      padding: 4px 12px;
+      border-radius: 9px;
       font-size: 12px;
       font-weight: 800;
     }
+    .build-float-banner {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 26;
+      background: rgba(21, 94, 117, 0.94);
+      border: 1.5px solid #67e8f9;
+      color: #ecfeff;
+      padding: 5px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
     .cook-float-hud {
-      position: absolute;
-      top: 44px;
+      position: fixed;
+      top: 88px;
       left: 12px;
-      z-index: 15;
+      z-index: 20;
     }
     .rush-float-card {
-      position: absolute;
+      position: fixed;
       right: 12px;
-      bottom: 12px;
-      z-index: 14;
-      background: rgba(34, 22, 15, 0.9);
-      border: 1px solid rgba(240, 192, 90, 0.5);
+      bottom: 84px;
+      z-index: 20;
+      background: rgba(34, 22, 15, 0.88);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(240, 192, 90, 0.48);
       border-radius: 10px;
-      padding: 8px 10px;
+      padding: 7px 10px;
       color: #fff7e0;
       font-size: 12px;
       display: flex;
       flex-direction: column;
       gap: 4px;
-      max-width: 230px;
+      max-width: 220px;
     }
     .rush-float-card strong {
       color: #fde047;
       font-size: 12px;
+    }
+    .dialogue-box {
+      position: fixed !important;
+      bottom: 86px !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      width: min(680px, calc(100vw - 24px)) !important;
+      z-index: 35 !important;
+    }
+    .toast {
+      position: fixed !important;
+      top: 58px !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      bottom: auto !important;
+      z-index: 40 !important;
+    }
+    .modal, .fade-overlay {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 50 !important;
+    }
+    .fishing-box {
+      position: fixed !important;
+      bottom: 92px !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      z-index: 36 !important;
     }
     .coop-form {
       display: flex;
@@ -137,6 +336,18 @@
     @media (max-width: 900px) {
       .melon-hint, .rush-float-card {
         display: none;
+      }
+      .hud {
+        top: 4px;
+        left: 6px;
+        right: 6px;
+        padding: 4px 6px !important;
+      }
+      .melon-footer {
+        bottom: 6px;
+      }
+      .touch-controls {
+        bottom: 76px !important;
       }
     }
   </style>
@@ -167,33 +378,42 @@
           <div class="bar"><div id="ui-water-bar" class="bar-fill water"></div></div>
           <small id="ui-water-text">12/12</small>
         </div>
+        <span class="badge gold">💰 <strong id="ui-gold">25</strong>G</span>
+        <span class="badge basket" title="Kapasitas Keranjang (Jual di Shipping Bin)">🧺 <strong id="ui-basket">0/12</strong></span>
       </div>
 
       <div class="hud-right">
-        <span class="badge gold">💰 <strong id="ui-gold">25</strong>G</span>
-        <span class="badge basket" title="Kapasitas Keranjang (Jual di Shipping Bin)">🧺 <strong id="ui-basket">0/12</strong></span>
         <button id="btn-inventory" class="icon-btn inv-btn" title="Inventory & Skill (I)">🎒</button>
         <button id="btn-cook" class="icon-btn" title="Dapur Masak">🍳</button>
+        <button id="btn-build" class="icon-btn" title="Bangun Kebun (B)">🏗️</button>
         <button id="btn-journal" class="icon-btn" title="Jurnal Cerita Rute Timur">📖</button>
         <button id="btn-shop" class="icon-btn" title="Kios Pak Tani">🏪</button>
         <button id="btn-quest" class="icon-btn rel-btn" title="Papan Misi">
           📋<span id="quest-dot" class="dot hidden"></span>
         </button>
+        <button id="btn-warp" class="icon-btn hidden" title="Batu Teleport (Fast Travel)" style="background:#0e7490;border-color:#67e8f9;">🧭</button>
         <button id="btn-contest" class="icon-btn" title="Mulai Lomba 90 Detik">🏆</button>
         <button id="btn-coop" class="icon-btn" title="Multiplayer Co-op Firebase">🌐</button>
         <button id="btn-save" class="icon-btn" title="Ekspor / Impor / Migrasi Save">💾</button>
         <button id="btn-bgm" class="icon-btn" title="Musik Latar (BGM)">🎵</button>
         <button id="btn-mute" class="icon-btn" title="Efek Suara (SFX)">🔊</button>
-        <button id="btn-quick-sleep" class="icon-btn" title="Tidur ke Hari Berikutnya">🛏️</button>
+        <button id="btn-fullscreen" class="icon-btn" title="Layar Penuh (Fullscreen)">⛶</button>
         <a href="legacy.html" class="icon-btn" title="Buka Versi Vanilla Lama" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">↩️</a>
       </div>
     </header>
 
     <main class="stage-wrap">
       <div id="melon-screen"></div>
+      <canvas id="fx-overlay"></canvas>
 
-      <!-- Info Zona (Gua Tambang / Desa Lembah) -->
+      <!-- Info Zona (Rumah / Gua Tambang / Desa Lembah) -->
       <div id="zone-hud-pill" class="zone-float-hud hidden"></div>
+
+      <!-- Banner Mode Bangun Struktur -->
+      <div id="build-banner" class="build-float-banner hidden">
+        <span id="build-banner-text">🏗️ Mode Pasang Struktur</span>
+        <button id="btn-build-cancel" type="button" class="icon-btn" style="padding:2px 6px;">✕ Batal</button>
+      </div>
 
       <!-- Banner Lomba 90 Detik -->
       <div id="contest-banner" class="contest-float-hud hidden"></div>
@@ -344,7 +564,7 @@
 
     <footer class="melon-footer">
       <div id="hotbar" class="hotbar" aria-label="Hotbar Alat dan Bibit"></div>
-      <div class="melon-hint">WASD/Panah: Gerak · Space/E/Klik: Aksi · F: Tebas · 1-0: Slot · I: Inventory · Esc: Tutup</div>
+      <div class="melon-hint">WASD/Panah: Gerak · Space/Klik: Aksi · F: Tebas · B: Bangun · I: Inventory · 1-0: Slot</div>
     </footer>
 
     <!-- Kontrol Sentuh (Mobile / Layar Kecil) -->

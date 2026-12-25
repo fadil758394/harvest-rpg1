@@ -59,6 +59,12 @@ export function defaultState() {
     upgrades: { hoe: 1, water: 1, basket: 1, farm: 0, sword: 1 },
     ores: { copper: 0, gold_ore: 0, crystal: 0 },
     gear: { stone_ring: false, wind_boots: false, crit_amulet: false },
+    structures: {},
+    autoCropper: { owned: false, enabled: true, autoReplant: true, totalHarvested: 0 },
+    bundles: { crops: {}, artisan: {}, fishing: {}, mining: {}, grandClaimed: false },
+    bundlePerks: { greenhouse: false, artisanBonus: false, goldenRod: false, fastTravel: false },
+    cropQuality: {},
+    forage: { day: 0, farm: [], village: [], totalCollected: 0 },
     deepestFloor: 1,
     bestContestScore: 0,
     villageDonation: 0,
@@ -98,7 +104,10 @@ export function defaultState() {
 export function normalizeState(raw) {
   const base = defaultState();
   if (!raw || typeof raw !== "object") return base;
-  const maxHp = MAX_HP + (raw.gear?.crit_amulet ? 20 : 0);
+  const maxHp =
+    MAX_HP +
+    (raw.gear?.crit_amulet ? 20 : 0) +
+    (raw.bundles?.grandClaimed ? 20 : 0);
   return {
     ...base,
     ...raw,
@@ -107,6 +116,26 @@ export function normalizeState(raw) {
     upgrades: { ...base.upgrades, ...(raw.upgrades || {}) },
     ores: { ...base.ores, ...(raw.ores || {}) },
     gear: { ...base.gear, ...(raw.gear || {}) },
+    structures: raw.structures && typeof raw.structures === "object" ? { ...raw.structures } : {},
+    autoCropper: { ...base.autoCropper, ...(raw.autoCropper || {}) },
+    bundles: {
+      crops: { ...(raw.bundles?.crops || {}) },
+      artisan: { ...(raw.bundles?.artisan || {}) },
+      fishing: { ...(raw.bundles?.fishing || {}) },
+      mining: { ...(raw.bundles?.mining || {}) },
+      grandClaimed: !!raw.bundles?.grandClaimed,
+    },
+    bundlePerks: { ...base.bundlePerks, ...(raw.bundlePerks || {}) },
+    cropQuality: raw.cropQuality && typeof raw.cropQuality === "object" ? { ...raw.cropQuality } : {},
+    forage:
+      raw.forage && typeof raw.forage === "object"
+        ? {
+            day: typeof raw.forage.day === "number" ? raw.forage.day : 0,
+            farm: Array.isArray(raw.forage.farm) ? [...raw.forage.farm] : [],
+            village: Array.isArray(raw.forage.village) ? [...raw.forage.village] : [],
+            totalCollected: typeof raw.forage.totalCollected === "number" ? raw.forage.totalCollected : 0,
+          }
+        : { ...base.forage },
     foods: { ...base.foods, ...(raw.foods || {}) },
     coop: { ...base.coop, ...(raw.coop || {}) },
     barn: { ...base.barn, ...(raw.barn || {}) },
@@ -138,7 +167,8 @@ class GameStore {
     this.state = this.load();
     this.activeToolIndex = 0;
     this.isSleeping = false;
-    this.activeModal = null; // "shop" | "quest" | "save" | "inventory" | "cook" | "fishing" | null
+    this.activeModal = null;
+    this.buildMode = null; // "sprinkler" | "lamp" | "turret" | "dismantle" | null
     this.speedBuffTimer = 0;
     this.powerBuffTimer = 0;
     this.listeners = new Set();
@@ -249,10 +279,27 @@ export function getItemSellPrice(itemId, st = store.state) {
   if (item.season && item.season === season.id) {
     price = Math.round(price * 1.3);
   }
+  if (st.bundlePerks?.artisanBonus && ["egg", "milk", "cheese", "jam"].includes(itemId)) {
+    price = Math.round(price * 1.25);
+  }
+  if (st.bundlePerks?.goldenRod && ["carp", "catfish", "bass", "koi"].includes(itemId)) {
+    price = Math.round(price * 1.15);
+  }
   if (isFestival) {
     price = Math.round(price * 1.5);
   }
   return price;
+}
+
+export function rollCropQuality(st = store.state) {
+  const fmLv = st.skills?.farming?.lv || 1;
+  const ghBonus = st.bundlePerks?.greenhouse ? 0.05 : 0;
+  const goldChance = Math.min(0.45, 0.05 + (fmLv - 1) * 0.015 + ghBonus);
+  const silverChance = Math.min(0.45, 0.12 + (fmLv - 1) * 0.025 + ghBonus);
+  const r = Math.random();
+  if (r < goldChance) return "gold";
+  if (r < goldChance + silverChance) return "silver";
+  return "normal";
 }
 
 export function updateQuests(type, amount = 1, cropId = null) {
