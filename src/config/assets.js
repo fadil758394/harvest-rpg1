@@ -29,6 +29,14 @@ export const IMAGE_ASSETS = [
   { name: "chicken", type: "image", src: "assets/chicken.png" },
   { name: "cow", type: "image", src: "assets/cow.png" },
 
+  // Sprite tanaman matang (dari assets/items/)
+  { name: "crop_turnip", type: "image", src: "assets/items/turnip.png" },
+  { name: "crop_strawberry", type: "image", src: "assets/items/strawberry.png" },
+  { name: "crop_corn", type: "image", src: "assets/items/corn.png" },
+  { name: "crop_melon", type: "image", src: "assets/items/melon.png" },
+  { name: "crop_yam", type: "image", src: "assets/items/yam.png" },
+  { name: "crop_pumpkin", type: "image", src: "assets/items/pumpkin.png" },
+
   // Desa & Dungeon (siap dipakai di fase berikutnya)
   { name: "bakery", type: "image", src: "assets/bakery.png" },
   { name: "smithy", type: "image", src: "assets/smithy.png" },

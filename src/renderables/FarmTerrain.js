@@ -7,8 +7,8 @@ import {
   WORLD_HEIGHT,
   FARM_BASE,
   POND,
-  SEASONS,
 } from "../config/world.js";
+import { getSeasonInfo } from "../state/gameState.js";
 
 /**
  * Layer terrain untuk area Kebun (Farm):
@@ -19,16 +19,11 @@ import {
  * - Pohon pembatas di tepi peta (menyisakan jalur timur y=4..5)
  */
 export class FarmTerrain extends Renderable {
-  constructor(seasonIndex = 0) {
+  constructor() {
     super(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
     this.anchorPoint.set(0, 0);
     this.alwaysUpdate = true;
-    this.seasonIndex = seasonIndex;
     this.elapsed = 0;
-  }
-
-  setSeason(seasonIndex) {
-    this.seasonIndex = ((seasonIndex % SEASONS.length) + SEASONS.length) % SEASONS.length;
   }
 
   update(dt) {
@@ -37,7 +32,7 @@ export class FarmTerrain extends Renderable {
   }
 
   draw(renderer) {
-    const season = SEASONS[this.seasonIndex] || SEASONS[0];
+    const { season } = getSeasonInfo();
     const t = this.elapsed;
 
     // 1. Rumput kotak-kotak musiman

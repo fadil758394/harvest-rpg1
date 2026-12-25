@@ -1,7 +1,9 @@
 import { Application, audio, input, loader, state, video } from "melonjs";
-import { VIEWPORT_WIDTH, VIEWPORT_HEIGHT, SEASONS } from "./config/world.js";
+import { VIEWPORT_WIDTH, VIEWPORT_HEIGHT } from "./config/world.js";
 import { ALL_ASSETS } from "./config/assets.js";
+import { store } from "./state/gameState.js";
 import { FarmStage } from "./scenes/FarmStage.js";
+import { initHUD, showToast } from "./ui/hud.js";
 
 async function bootstrap() {
   const app = new Application(VIEWPORT_WIDTH, VIEWPORT_HEIGHT, {
@@ -20,7 +22,7 @@ async function bootstrap() {
   // Inisialisasi audio sebelum preload file mp3
   audio.init("mp3");
 
-  // Binding keyboard gerakan (Arrow + WASD)
+  // Binding keyboard gerakan & aksi
   input.bindKey(input.KEY.LEFT, "left");
   input.bindKey(input.KEY.A, "left");
   input.bindKey(input.KEY.RIGHT, "right");
@@ -29,6 +31,17 @@ async function bootstrap() {
   input.bindKey(input.KEY.W, "up");
   input.bindKey(input.KEY.DOWN, "down");
   input.bindKey(input.KEY.S, "down");
+  input.bindKey(input.KEY.SPACE, "action");
+  input.bindKey(input.KEY.E, "action");
+
+  // Cegah tombol Space & Panah men-scroll halaman browser saat bermain
+  window.addEventListener("keydown", (e) => {
+    const tag = e.target?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+      e.preventDefault();
+    }
+  });
 
   // Preload seluruh aset gambar & audio
   await loader.preload(ALL_ASSETS);
@@ -37,16 +50,16 @@ async function bootstrap() {
   state.set(state.PLAY, farmStage);
   state.change(state.PLAY);
 
-  // Hubungkan tombol kecil HUD demo (ganti musim untuk cek render musiman)
-  const seasonBtn = document.getElementById("btn-cycle-season");
-  const seasonLabel = document.getElementById("ui-season");
-  if (seasonBtn && seasonLabel) {
-    seasonBtn.addEventListener("click", () => {
-      const idx = farmStage.cycleSeason();
-      const s = SEASONS[idx];
-      seasonLabel.textContent = `${s.icon} ${s.name}`;
-    });
-  }
+  // Inisialisasi HUD, Hotbar, dan tombol bantuan
+  initHUD({
+    onSleepClick: () => farmStage.triggerSleepNow(),
+    onResetClick: () => {
+      store.reset();
+      showToast("Save melonJS direset ke Hari 1!");
+    },
+  });
+
+  showToast("Selamat datang! Gunakan WASD + Space/Klik untuk mencangkul, menanam & menyiram.");
 }
 
 void bootstrap().catch((err) => {

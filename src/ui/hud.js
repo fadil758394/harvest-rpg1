@@ -1,0 +1,159 @@
+import { HOTBAR_ITEMS, MAX_STAMINA } from "../config/world.js";
+import {
+  store,
+  formatTime,
+  getBasketMax,
+  getBasketTotal,
+  getSeasonInfo,
+  getWaterMax,
+} from "../state/gameState.js";
+
+const TOOL_SPRITE_PATHS = {
+  hoe: "assets/items/hoe.png",
+  water: "assets/items/water.png",
+  rod: "assets/items/rod.png",
+  sword: "assets/items/sword.png",
+  "seed-turnip": "assets/items/turnip.png",
+  "seed-strawberry": "assets/items/strawberry.png",
+  "seed-corn": "assets/items/corn.png",
+  "seed-melon": "assets/items/melon.png",
+  "seed-yam": "assets/items/yam.png",
+  "seed-pumpkin": "assets/items/pumpkin.png",
+};
+
+let toastTimer = null;
+
+export function showToast(msg, durationMs = 2600) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.classList.add("hidden");
+  }, durationMs);
+}
+
+export function showSleepOverlay(title, subtitle, onDone) {
+  const overlay = document.getElementById("fade-overlay");
+  const titleEl = document.getElementById("fade-title");
+  const subEl = document.getElementById("fade-sub");
+  if (!overlay || !titleEl || !subEl) {
+    if (onDone) onDone();
+    return;
+  }
+
+  titleEl.textContent = title;
+  subEl.textContent = subtitle;
+  overlay.classList.remove("hidden");
+
+  setTimeout(() => {
+    overlay.classList.add("hidden");
+    if (onDone) onDone();
+  }, 1500);
+}
+
+export function renderHUD() {
+  const st = store.state;
+  const { season, dayInSeason } = getSeasonInfo(st);
+
+  const elSeason = document.getElementById("ui-season");
+  const elDay = document.getElementById("ui-day");
+  const elTime = document.getElementById("ui-time");
+  const elWeather = document.getElementById("ui-weather");
+  const elStamBar = document.getElementById("ui-stamina-bar");
+  const elStamText = document.getElementById("ui-stamina-text");
+  const elWaterBar = document.getElementById("ui-water-bar");
+  const elWaterText = document.getElementById("ui-water-text");
+  const elGold = document.getElementById("ui-gold");
+  const elBasket = document.getElementById("ui-basket");
+
+  if (elSeason) elSeason.textContent = `${season.icon} ${season.name}`;
+  if (elDay) elDay.textContent = String(dayInSeason);
+  if (elTime) elTime.textContent = formatTime(st.minutes);
+  if (elWeather) elWeather.textContent = st.weather === "rain" ? "🌧️ Hujan" : "☀️ Cerah";
+
+  const stamPct = Math.max(0, Math.min(100, (st.stamina / MAX_STAMINA) * 100));
+  if (elStamBar) elStamBar.style.width = `${stamPct}%`;
+  if (elStamText) elStamText.textContent = String(Math.floor(st.stamina));
+
+  const wMax = getWaterMax(st);
+  const waterPct = Math.max(0, Math.min(100, (st.water / wMax) * 100));
+  if (elWaterBar) elWaterBar.style.width = `${waterPct}%`;
+  if (elWaterText) elWaterText.textContent = `${st.water}/${wMax}`;
+
+  if (elGold) elGold.textContent = String(st.gold);
+  if (elBasket) elBasket.textContent = `${getBasketTotal(st)}/${getBasketMax(st)}`;
+}
+
+export function renderHotbar() {
+  const container = document.getElementById("hotbar");
+  if (!container) return;
+
+  const st = store.state;
+  container.innerHTML = "";
+
+  HOTBAR_ITEMS.forEach((item, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `slot${idx === store.activeToolIndex ? " active" : ""}`;
+    btn.dataset.toolId = item.id;
+    btn.title = `${item.label} (Tombol ${idx === 9 ? 0 : idx + 1})`;
+
+    const keyNum = idx === 9 ? "0" : String(idx + 1);
+    const spriteSrc = TOOL_SPRITE_PATHS[item.id];
+    const iconHtml = spriteSrc
+      ? `<img src="${spriteSrc}" alt="${item.label}" class="px-icon px-icon-md" />`
+      : `<span>${item.icon}</span>`;
+
+    const qtyBadge = item.seed
+      ? `<span class="qty">${st.seeds[item.seed] || 0}</span>`
+      : "";
+
+    btn.innerHTML = `
+      <span class="key">${keyNum}</span>
+      <span class="icon">${iconHtml}</span>
+      <span class="label">${item.label}</span>
+      ${qtyBadge}
+    `;
+
+    btn.addEventListener("click", () => {
+      store.setActiveTool(idx);
+    });
+
+    container.appendChild(btn);
+  });
+}
+
+export function initHUD({ onSleepClick, onResetClick } = {}) {
+  const sync = () => {
+    renderHUD();
+    renderHotbar();
+  };
+
+  store.subscribe(sync);
+  sync();
+
+  // Shortcut tombol 1-9 dan 0 untuk ganti slot hotbar
+  window.addEventListener("keydown", (e) => {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) {
+      return;
+    }
+    if (e.key >= "1" && e.key <= "9") {
+      const idx = Number(e.key) - 1;
+      if (idx < HOTBAR_ITEMS.length) store.setActiveTool(idx);
+    } else if (e.key === "0" && HOTBAR_ITEMS.length >= 10) {
+      store.setActiveTool(9);
+    }
+  });
+
+  const btnSleep = document.getElementById("btn-quick-sleep");
+  if (btnSleep && onSleepClick) {
+    btnSleep.addEventListener("click", onSleepClick);
+  }
+
+  const btnReset = document.getElementById("btn-reset-save");
+  if (btnReset && onResetClick) {
+    btnReset.addEventListener("click", onResetClick);
+  }
+}
