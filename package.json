@@ -4,7 +4,7 @@
   "description": "Harvest Valley — Action Farming Co-op RPG (melonJS migration)",
   "type": "module",
   "scripts": {
-    "dev": "vite --open /melon.html",
+    "dev": "vite --open /",
     "build": "vite build",
     "preview": "vite preview"
   },
