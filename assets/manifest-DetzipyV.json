@@ -1,0 +1,22 @@
+{
+  "name": "Harvest Valley — Action Farming Co-op RPG",
+  "short_name": "Harvest Valley",
+  "description": "Game RPG pertanian 16-bit co-op dengan dungeon, dapur memasak, pedagang langka, dan BGM.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#241914",
+  "theme_color": "#3a5a40",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
